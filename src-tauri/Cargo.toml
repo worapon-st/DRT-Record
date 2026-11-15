@@ -1,0 +1,30 @@
+[package]
+name = "drt-complain-tracker"
+version = "0.1.0"
+description = "DRT Complain Tracker desktop app"
+authors = ["worapon-st"]
+license = ""
+repository = ""
+edition = "2024"
+rust-version = "1.90"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+name = "app_lib"
+# Desktop-only: "cdylib"/"staticlib" (needed only for mobile) overflow the MinGW
+# linker's DLL export limit on the x86_64-pc-windows-gnu toolchain.
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.4", features = [] }
+
+[dependencies]
+serde_json = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "2.12.5", features = [] }
+tauri-plugin-log = "2"
+tauri-plugin-shell = "2"
+tokio = { version = "1", features = ["sync"] }
+uuid = { version = "1", features = ["v4"] }

@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@import "@fontsource/sarabun/400.css";
+@import "@fontsource/sarabun/600.css";
+@import "@fontsource/libre-baskerville/400.css";
+
+/* Ledger prototype tokens: Tailwind's stone palette, sharp corners, no shadows.
+   Sarabun covers Thai (Inter / Baskerville have no Thai glyphs). */
+@theme {
+  --font-sans: "Sarabun", -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Libre Baskerville", "Sarabun", Georgia, serif;
+}
+
+@layer base {
+  html { background: var(--color-stone-50); color: var(--color-stone-900); }
+  body { margin: 0; font-size: 15px; line-height: 1.7; }
+  button, input, select, textarea { font: inherit; color: inherit; border-radius: 0; }
+  :focus-visible { outline: none; box-shadow: 0 0 0 2px var(--color-stone-50), 0 0 0 4px var(--color-stone-500); }
+  ::placeholder { color: var(--color-stone-400); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  [hidden] { display: none !important; }
+}
+
+@layer components {
+  .field { @apply h-12 w-full border border-stone-300 bg-stone-50 px-4 text-[15px] focus:border-stone-500; }
+  select.field { @apply px-3; }
+  textarea.field { @apply h-auto py-3 leading-[1.7]; resize: vertical; }
+  .label { @apply text-[13px] font-semibold leading-normal text-stone-600; }
+  .btn { @apply inline-flex cursor-pointer items-center gap-2 whitespace-nowrap px-6 py-3 text-[15px] font-semibold; }
+  /* use as "btn btn-p" etc. */
+  .btn-p { @apply border border-stone-500 bg-stone-500 text-stone-50 hover:border-stone-600 hover:bg-stone-600 active:bg-stone-700; }
+  .btn-s { @apply border border-stone-300 bg-transparent text-stone-500 hover:bg-stone-100 active:bg-stone-200; }
+  .btn-g { @apply border-0 bg-transparent text-stone-500 hover:bg-stone-100; }
+  .btn-d { @apply border border-red-600 bg-red-600 text-stone-50 hover:border-red-700 hover:bg-red-700; }
+  .chip { @apply cursor-pointer whitespace-nowrap border px-3.5 py-1.5 text-[13px] leading-normal hover:border-stone-500; }
+  .chip-on { @apply border-stone-500 bg-stone-500 font-semibold text-stone-50; }
+  .chip-off { @apply border-stone-300 bg-transparent text-stone-600; }
+  .h-serif { @apply font-serif font-normal; }
+}
+
+/* PDF report (stats.ts printReport): printed with window.print → "Save as PDF".
+   Only #print is on paper; every .pfig stays whole on one page. */
+#print { display: none; }
+@page {
+  size: A4 portrait;
+  margin: 14mm 14mm 16mm;
+  @bottom-right { content: "หน้า " counter(page) " / " counter(pages); font: 9pt "Sarabun", sans-serif; color: #78716C; }
+}
+@media print {
+  html, body { background: #fff; }
+  #app { display: none !important; }
+  #print { display: block; width: 182mm; font-size: 12px; line-height: 1.5; }
+  #print * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  #print .pfig { break-inside: avoid; page-break-inside: avoid; }
+  /* a heading stays with the figure under it */
+  #print section > div:first-child, #print h1, #print h2, #print h3 { break-after: avoid; page-break-after: avoid; }
+  #print section { padding-top: 16px; }
+  #print .overflow-x-auto { overflow: visible; }
+}

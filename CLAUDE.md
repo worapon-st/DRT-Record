@@ -1,0 +1,133 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+GitHub repo: https://github.com/worapon-st/DRT-Complain-tracker.git
+
+## Commands
+
+Run from the repo root unless noted. Toolchain: Node 24, Go 1.26, Rust (the `x86_64-pc-windows-gnu` host).
+
+- `npm run dev` — builds the Go sidecar, then runs `tauri dev`: the Vite dev server on :1420 plus the desktop window. The first run compiles Rust for about 5 minutes.
+- `npm run build` — builds the sidecar and a release installer (`tauri build`).
+- `npm run build:sidecar` — `go build` into `src-tauri/binaries/drt-server-<rust-host-triple>.exe`. Tauri's `externalBin` needs this name. `cargo check` in `src-tauri/` fails if the file is missing, so rerun this after any Go change.
+- `cd server && go vet ./... && go test ./...` — Go checks and tests. For one test: `go test ./internal/store -run TestName`.
+- `cd server && go run . -db dev.db` — runs the backend on its own. It prints `PORT=<n>`. Without `-token`, auth is off.
+- `npm --prefix web run build` — TypeScript type-check (`tsc`) plus the Vite build. This is the frontend's only lint for now.
+
+When smoke-testing with curl from Git Bash on Windows, send Thai JSON from a UTF-8 file (`--data-binary @body.json`). Thai text passed inline as a command-line argument reaches the server as `????`.
+
+## Status
+
+Done: the scaffold, record CRUD with the change log, the `report` and `extra-doc` registers, Google Sheets sync (`server/internal/syncer`) over a service account or the Apps Script web app (`appscript/`), the Ledger, Statistics and Settings screens, automatic sync, and CSV/PDF export. The sync has only been tested against the in-memory fake (`sheets/fake.go`) and an httptest stand-in for the web app, not a real sheet or deployment. Design inputs:
+
+- `ARCHITECTURE.md` — the spec: goals, features, tech stack. Treat it as the source of truth.
+- `complain tracker desktop app.html` — the "Ledger" UI prototype (local only, git-ignored: a bundled file whose contents can't be checked for real data). It is a bundled single file with 4 embedded pages: Ledger, Statistics, Settings and a Type-icon picker. It is the visual and UX reference.
+- `DESIGN.md` — the "ThoughtStream" blog design system. It is unrelated to this app and is only a placeholder. Do not follow it. Follow the Ledger prototype instead.
+
+## What the app is
+
+A serverless desktop app (Tauri) that replaces a Google Apps Script. It handles complaint records for a provincial Damrongdham centre (ศูนย์ดำรงธรรม, Nakhon Pathom). The UI text is Thai. Reads come from a local SQLite cache. Every device shares data through the same Google Sheet URL, which is the sync and backup store. There is no hosted server.
+
+## Architecture
+
+Layout: `server/` (Go module), `web/` (Vite + TS + Tailwind v4), `src-tauri/` (Rust shell), `scripts/build-sidecar.mjs`.
+
+How the shell starts the backend (`src-tauri/src/lib.rs`):
+1. Setup spawns the `drt-server` sidecar with `-db <app_data_dir>/drt.db -token <uuid>`.
+2. The server listens on `127.0.0.1:0` and prints `PORT=<n>` as its **first stdout line**. Keep that contract.
+3. The `backend_info` Tauri command returns `{port, token}` once the port is known.
+4. `web/src/api.ts` sends every request with the `X-DRT-Token` header. In a plain browser it falls back to `VITE_API_BASE`.
+5. The sidecar is killed on `RunEvent::Exit`.
+
+Go middleware order is `cors → auth`. The token header triggers a CORS preflight, so OPTIONS must be answered before auth. Allowed origins are listed in `server/main.go`.
+
+`src-tauri/Cargo.toml` builds the lib as `rlib` only. With `cdylib`, linking `app_lib.dll` fails ("ld returned 5"): the MinGW linker can't export that many symbols. Don't add it back unless you move to the MSVC toolchain.
+
+### Record API (local; nothing reaches the sheet until sync pushes the outbox)
+
+- `GET /records?year=&from=&to=&q=&sort=&order=desc&deleted=1` — dates are `YYYY-MM-DD`. `sort` must be one of the keys in `sortColumns`, and any other value falls back to `acceptDate`. Ties sort by ID (year, then number) in the same direction, and items still waiting for an ID count as newest (`orderBy`).
+- `POST /records/export.csv` and `POST /docs/:register/export.csv` take the same query (plus repeated `type=` for the type chips). They write a UTF-8-BOM CSV into the user's Downloads folder (`export/`) and return `{path, rows}`; the desktop window has no download UI of its own.
+- `GET /records/:keyId` returns `{record, history}`.
+- `POST /records` takes `{record, officer}`. `PUT /records/:keyId` takes `{record, officer, reason}`. `DELETE /records/:keyId` takes `{rev, officer, reason}` and soft-deletes.
+- `GET /lookups` returns the lookup lists (empty until sync fills them). `PUT /lookups/:kind {values}` replaces the `Type`, `SubType` or `Officer` list (Settings' list editors, `store/lookups.go`); it is marked edited, the next push writes that column of the `database` tab (`pushLists`, header found in row 1), and pulls keep the local list until then. An officer keeps its `OfficerHidden` flag by name, and the push rewrites `OfficerHidden` row-aligned with `Officer`. Renaming doesn't touch existing records.
+- Letter registers (`report` = หนังสือรายงานผล, `extra-doc` = หนังสือเข้าอื่น) share one `docs` table (column `register`) and the same shape of API under `/docs/:register` (list, `/years`, `/:keyId` GET/PUT/DELETE). Code lives in `store/docs.go`; the outbox row carries the register.
+- `GET /stats?year=&district=&from=&to=` returns the aggregates for the Statistics screen (`store/stats.go`). A `from`/`to` date range replaces the year (months of different years add up). Officers hidden in the sheet (`OfficerHidden`) or switched off in Settings (`inactiveOfficers`) are left out of the officer breakdown; their records still count in the totals.
+- Errors: 400 for invalid input, 404 for not found or already deleted, 409 when the rev is stale.
+
+Invariants that sync code must keep:
+- Every write runs one transaction that updates `records` and inserts into `outbox` (via `logAndQueue`). Never write `records` outside that path. Only deletes get a `change_log` row (and so a `log`-tab row): a delete takes the item out of view, so who and why must be kept; adds and edits show in the record itself. `History` returns delete entries only.
+- `rev` is optimistic locking. The client sends the rev it loaded, a mismatch returns 409, and each write increments rev. `outbox.base_rev` is the rev the edit was based on, so the push compares it with the sheet's rev.
+- `CreateRecord` leaves `id` empty and creates a temporary UUID `KeyID`. The sheet push allocates the ID, and the sheet's column A formula then gives the real KeyID (see the sheet contract).
+- Add and edit take no officer or reason (the frontend saves the form directly). Delete requires both (the delete dialog). Once `lookups` has Officer rows, the deleting officer must be one of them.
+
+SQLite uses `modernc.org/sqlite` (pure Go, no cgo), one connection. The schema lives in `server/internal/store/store.go`. Schema changes go in the `migrations` list there (tracked by `PRAGMA user_version`); never edit the base schema of an existing table.
+
+### Sync and settings API (`server/internal/api/sync.go`)
+
+- `GET/PUT /settings` (connection `service`|`script`, sheet URL, web-app URL, tab names, pull interval, type colours/icons). An empty `reportTab`/`extraDocTab` means that register is not synced (its outbox items stay queued). `PUT /settings/key` takes the raw service-account JSON; `PUT /settings/script-token {token}` stores the web-app token (DPAPI, secret `script_token`).
+- Apps Script mode: `sheets/script.go` implements the same `Client` by POSTing `{token, op, ...}` to `appscript/Code.gs`, which only proxies the advanced Sheets service (batchGet, batchUpdate, append, ensureTab, title). All sync logic stays in Go. After editing `Code.gs` it must be redeployed as a new version (see `appscript/README.md`).
+- `GET /sync/status`, `POST /sync/test`, `POST /sync/pull`, `POST /sync/push` (push then pull), `POST /sync/conflicts/:id/resolve {keep: "sheet"|"mine"}`.
+- Sync errors carry a `code` (`not_configured`, `sheet_locked`, `sync_running`, `no_access`, `bad_token`, `script_setup`, `key_column`). `web/src/api.ts` maps each code to Thai text, so add a new code in both places.
+
+Backend layout:
+
+```
+Go sidecar (Gin)
+   ├─ store/   SQLite: records, docs, lookups, change_log, outbox, sync_state, settings; stats.go aggregates
+   ├─ sheets/  Client interface: Google API, Apps Script web app, in-memory fake for tests
+   ├─ syncer/  pull, push outbox, sheet lock, conflicts, log append, scheduler loop; registers.go describes each tab
+   ├─ secret/  DPAPI encryption of the key and web-app token (Windows)
+   ├─ api/     HTTP handlers
+   └─ export/  CSV files (PDF is printed by the frontend)
+```
+
+Frontend (`web/src`): plain TypeScript, no framework. Each screen is a `render*` function that rebuilds its HTML from the global state `S` (`state.ts`): `ledger.ts` (one item per full-width row, `rowClass`/`rowCell`, with column headings; `docs.ts` for letter rows/forms), `stats.ts` (hand-made SVG/div charts) and `settings.ts`. The PDF report is `printReport` in `stats.ts`, rendered into `#print` and printed with `window.print()`; the `@media print` / `@page` rules in `style.css` set A4 portrait and keep each `.pfig` on one page. Events are delegated in `main.ts` through `data-act`, `data-on`, `data-draft`, `data-dlg`, `data-set`, `data-file` and `data-token` attributes. Escape every value with `esc()` (`ui.ts`). Dates are shown in the Buddhist-era calendar (`be()`, `fmtDate`).
+
+Decisions already made:
+- The Go backend runs as a Tauri sidecar.
+- Google access is either the Apps Script web app (URL + shared token) or a service-account JSON that the user imports once in Settings. Secrets are stored DPAPI-encrypted in the settings table (`secret:` key prefix), tied to the Windows account. On other OSes `secret_other.go` stores it unencrypted.
+- Type and sub-type colours and icons (`typeStyles`, `subTypeStyles`), and which officers are switched off (`inactiveOfficers`: hidden from the pickers and the officer statistics), are saved per device, not in the sheet. The Type, SubType and Officer names are edited in Settings and written to the sheet's `database` tab (colours and icons through drop-down pickers, `<details data-drop>`; `OfficerHidden` is still set in the sheet).
+- Synced tabs: `record`, `report`, `extra-doc`, the change-log tab and the lookup lists.
+
+### Sync and race-avoidance rules
+
+- All reads are local. Pull fetches the sheet and upserts by `KeyID`.
+- Writes go to an `outbox` first, then are pushed to the sheet by `KeyID`.
+- Before pushing, re-read the row. If its `rev` changed remotely, show a conflict dialog. Never overwrite silently.
+- Allocate new IDs at push time from the sheet's current max ID, so two devices cannot take the same ID.
+- Deletes are soft. Rows are not removed from the sheet.
+- Every delete must record the officer and the reason, and append both to the change-log tab. Adds and edits are not logged.
+
+Sync runs on its own (`Syncer.Loop`): every successful write handler calls `Syncer.Kick` (wired in `api.Register`), which pushes then pulls about 1 s later. It also pulls every `pullMinutes` (default 1) and retries pending outbox items every 30 s. The frontend polls `/sync/status` every 5 s and reloads the screen when `lastPull`/`lastSync` change. The header has one "ซิงก์" button (`POST /sync/push`, push then pull) as a manual fallback; there is no separate pull button.
+
+How `syncer` implements these:
+- Pull upserts by KeyID but skips any record that still has outbox items. It drops local rows that are missing from the sheet, and it refuses to apply a read that returns no rows.
+- Push takes the `_sync_lock` tab lock (A2:B2 holds the device and expiry). It writes the lock, waits `LockWait`, then re-reads it to confirm. The lock has a 60 s TTL.
+- Push then re-reads the sheet rows and sends all changes in one `BatchUpdate`.
+- Column AF (WrittenBy) holds `device:outboxID`. A retry after a crash finds its own marker and does not report a conflict.
+- New IDs keep the existing format (for example `0001/2569`) and count up per year.
+- A record's change-log rows are appended to the `log` tab only once that record has nothing left in the outbox.
+- Text is written `USER_ENTERED` with a leading `'`, so the sheet never turns it into a number or date. Dates are written the same way, as `DD-MM-YYYY` text with a CE year (`sheetDate`), which is how the sheet holds them. Never write ISO dates: Sheets would turn them into date cells with a different format. Values are read `UNFORMATTED_VALUE`. `parseDate` accepts serials, ISO dates, d/m/y with BE or CE years, and Thai month names.
+
+## Google Sheet contract
+
+Template: "Redesign [Template] DRT-Record" in the owner's Google Drive (its file id is kept out of the repo).
+
+- The header row of each synced tab is found by scanning the first 12 rows for `KeyID`, `ID` in A–B (`findLayouts`); the template has it on row 5 for `record`.
+- `report` / `extra-doc` tabs: A–J are KeyID, ID, AcceptDate, BookDate, Sender, BookNumber, Description, Ref, Officer, Pin; the app's columns are L Rev, M DeletedAt, N WrittenBy. This column order is an assumption not yet checked against the real tabs.
+- `record` tab: columns A–Q are the app's data: KeyID, ID, Key, AcceptDate, ReceiveDate, Channel, Reporter, Adress (sic), Contact, Description, District, Type, SubType, State, Officer, Remark, Pin.
+- `KeyID` is the unique key. `ID` can repeat, so never key on `ID`.
+- Column A (KeyID) is computed by an array formula in the header cell (e.g. `R20260974` for 0974/2569), in `record`, `report` and `extra-doc`. Push never writes column A: any value typed under the formula blocks it (`#REF!`), every KeyID goes blank, and a pull would then drop those records. A new row is written from column B, then A is read back and the local record, its change_log and outbox rows are re-keyed from the temporary UUID to the sheet's KeyID (the UUID is written only if A stays blank, i.e. the tab has no formula). A row with an ID but no KeyID, or a `#…` header, stops sync with `ErrKeyColumn` (code `key_column`). Crash retries find their row by the WrittenBy marker.
+- Columns S–AC (Month, Year, IsClosed, IsOpen, DaysOpen, DupMOI, Issues and others) are sheet formulas. The app computes them itself and never writes them.
+- The app adds three columns after them: AD Rev, AE DeletedAt and AF WrittenBy (`syncer/layout.go`). It also creates a `log` tab (header `logHeader`) and a `_sync_lock` tab if they are missing.
+- The `statistics`, `statistic-district`, `stat-each-year` and `stat-all-district` tabs are old Apps Script outputs. Recompute them from SQLite and do not sync them. Use `stat-each-year` only to check results, for example 2026: 966 total, 437 closed.
+- `database` tab: the lookup lists for Type, SubType, Channel, District, State, Officer and Year. Officers in the `OfficerHidden` column are excluded from statistics.
+- The closed state is `ยุติ`. Other states include `รอรับเรื่อง` and `ระหว่างดำเนินการ`.
+
+## Feature requirements to keep in mind
+
+- Record list: cards grouped by year, current year by default. State is shown as a colour in the card's top-right corner. Click a card for the detail view. Search, date range, sort per column, asc/desc.
+- Statistics: monthly and yearly vertical bars, trend per problem type, type × district heatmap, horizontal bars for every stat.
+- Export: A4 portrait PDF with checkbox selection of stats. No figure may split across pages, and the export date goes in the top-right. Also export CSV.
+- Settings: sheet URL, type name/colour/icon, officer names, pull interval.

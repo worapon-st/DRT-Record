@@ -1,0 +1,60 @@
+import { invoke, isTauri } from '@tauri-apps/api/core'
+
+type Backend = { base: string; token: string }
+
+let backend: Promise<Backend> | undefined
+
+// In Tauri the Rust shell spawns the Go sidecar and hands us its port + token.
+// In a plain browser (`npm run dev` alone) point VITE_API_BASE at a manually started server.
+function getBackend(): Promise<Backend> {
+  backend ??= isTauri()
+    ? invoke<{ port: number; token: string }>('backend_info').then((b) => ({
+        base: `http://127.0.0.1:${b.port}`,
+        token: b.token,
+      }))
+    : Promise.resolve({ base: import.meta.env.VITE_API_BASE ?? '', token: '' })
+  return backend
+}
+
+// Thai text for the server's sync error codes (server/internal/api/sync.go syncFail).
+const CODE_MSG: Record<string, string> = {
+  not_configured: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อชีต — ตั้งค่าเว็บแอป Apps Script หรือบัญชีบริการในหน้าตั้งค่าก่อน',
+  script_setup: 'เว็บแอป Apps Script ยังติดตั้งไม่ครบ — ใส่ DRT_TOKEN ใน Script properties และเพิ่มบริการ Google Sheets API',
+  bad_token: 'เว็บแอปไม่รับรหัสเชื่อมต่อ — รหัสในโปรแกรมต้องตรงกับค่า DRT_TOKEN ใน Script properties ทุกตัวอักษร วางรหัสเดียวกันแล้วกด “บันทึกรหัส” อีกครั้ง',
+  sheet_locked: 'มีเครื่องอื่นกำลังส่งข้อมูลอยู่ ลองใหม่ในอีกสักครู่',
+  key_column: 'คอลัมน์ KeyID (A) ในชีตไม่ถูกเติมโดยสูตร — มีค่าพิมพ์ไว้ในคอลัมน์ A ใต้หัวตารางจนสูตรขึ้น #REF! ลบค่านั้นออกแล้วซิงก์ใหม่ (หยุดซิงก์ไว้ก่อนเพื่อไม่ให้ข้อมูลในเครื่องหาย)',
+  sync_running:'กำลังซิงก์อยู่แล้ว รอให้เสร็จก่อน',
+  no_access: 'เข้าชีตไม่ได้ — ตรวจที่อยู่และรหัสเชื่อมต่อ (เว็บแอปต้องเปิดให้ “Anyone”) หรือแชร์ชีตให้อีเมลบัญชีบริการเป็นผู้แก้ไข',
+}
+
+/** Error carrying the HTTP status and the server's `{error}` message. */
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const { base, token } = await getBackend()
+  const res = await fetch(base + path, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', 'X-DRT-Token': token, ...init.headers },
+  })
+  if (!res.ok) {
+    let msg = `${res.status} ${res.statusText}`
+    try {
+      const body = await res.json()
+      msg = CODE_MSG[body?.code] ?? body?.error ?? msg
+      if (body?.code === 'key_column') msg += ` [${body.error}]` // names the tab and row
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(res.status, msg)
+  }
+  return res.json() as Promise<T>
+}
+
+export const send = <T>(method: string, path: string, body?: unknown) =>
+  api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) })

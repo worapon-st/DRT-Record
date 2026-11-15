@@ -1,0 +1,16 @@
+{
+  "name": "drt-complain-tracker",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "build:sidecar": "node scripts/build-sidecar.mjs",
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build",
+    "tauri": "tauri",
+    "dev": "npm run build:sidecar && tauri dev",
+    "build": "npm run build:sidecar && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.4"
+  }
+}

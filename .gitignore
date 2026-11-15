@@ -1,0 +1,31 @@
+node_modules/
+# Build output
+web/dist/
+src-tauri/target/
+# Built Go sidecar (regenerate with `npm run build:sidecar`)
+src-tauri/binaries/
+
+# Local data: the SQLite cache holds complaint records
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Secrets: Google service-account keys, tokens, local env
+*service-account*.json
+*credentials*.json
+*.pem
+.env
+.env.*
+!.env.example
+
+# Personal tool config (Apps Script project id, Claude settings)
+appscript/.clasp.json
+.clasp.json
+.claude/
+
+# Design prototype: a bundled file that may embed sample records (kept local)
+complain tracker desktop app.html
+
+# Exports written by the app
+*.csv
