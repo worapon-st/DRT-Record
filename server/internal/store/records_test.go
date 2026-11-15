@@ -20,7 +20,7 @@ func testDB(t *testing.T) *sql.DB {
 }
 
 func sample(date string) Record {
-	return Record{AcceptDate: date, Reporter: "สมชาย", Description: "กลิ่นเหม็นจากโรงงาน",
+	return Record{AcceptDate: date, Reporter: "ผู้ร้องทดสอบ", Description: "กลิ่นเหม็นจากโรงงาน",
 		District: "เมืองนครปฐม", Type: "เหตุเดือดร้อนรำคาญ", State: "รอรับเรื่อง"}
 }
 
@@ -154,7 +154,7 @@ func TestListFilters(t *testing.T) {
 		}
 	}
 	other := sample("2026-02-01")
-	other.Reporter, other.Description = "มาลี", "ถนนชำรุด 100%"
+	other.Reporter, other.Description = "ผู้ร้องสอง", "ถนนชำรุด 100%"
 	if _, err := CreateRecord(ctx, db, other, officer); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestListFilters(t *testing.T) {
 	}{
 		{"year", ListQuery{Year: "2026"}, 3},
 		{"range", ListQuery{From: "2026-01-01", To: "2026-02-01"}, 2},
-		{"search", ListQuery{Search: "มาลี"}, 1},
+		{"search", ListQuery{Search: "ผู้ร้องสอง"}, 1},
 		{"like wildcard is literal", ListQuery{Search: "%"}, 1},
 	}
 	for _, c := range cases {

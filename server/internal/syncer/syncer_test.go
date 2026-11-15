@@ -84,9 +84,9 @@ var officer = store.Actor{Officer: "เจ้าหน้าที่ทดส�
 
 func TestPullImportsSheet(t *testing.T) {
 	f := template()
-	addRow(f, map[int]any{0: "k1", 1: 125.0, 3: 46037.0, 6: "สมชาย", 9: "กลิ่นเหม็น", 10: "เมืองนครปฐม", 13: "รอรับเรื่อง"}) // serial 46037 = 2026-01-15
-	addRow(f, map[int]any{0: "k2", 1: "126", 3: "15/02/2569", 6: "มาลี", 9: "ถนนชำรุด"})
-	addRow(f, map[int]any{0: "k3", 1: "127", 3: "1 มี.ค. 2569", 6: "สุดา", 9: "ไฟดับ"})
+	addRow(f, map[int]any{0: "k1", 1: 125.0, 3: 46037.0, 6: "ผู้ร้องทดสอบ", 9: "กลิ่นเหม็น", 10: "เมืองนครปฐม", 13: "รอรับเรื่อง"}) // serial 46037 = 2026-01-15
+	addRow(f, map[int]any{0: "k2", 1: "126", 3: "15/02/2569", 6: "ผู้ร้องสอง", 9: "ถนนชำรุด"})
+	addRow(f, map[int]any{0: "k3", 1: "127", 3: "1 มี.ค. 2569", 6: "ผู้ร้องสาม", 9: "ไฟดับ"})
 	addRow(f, map[int]any{3: "2026-03-02", 6: "no key"})      // skipped: no KeyID
 	addRow(f, map[int]any{0: "k1", 1: "999", 6: "duplicate"}) // skipped: repeated KeyID
 	addRow(f, map[int]any{0: "k4", 1: "129", 3: "สักวัน", 6: "x", 9: "y"})
@@ -109,7 +109,7 @@ func TestPullImportsSheet(t *testing.T) {
 			t.Errorf("%s acceptDate = %q, want %q", k, r.AcceptDate, want)
 		}
 	}
-	if r, _ := store.GetRecord(ctx, db, "k1"); r.ID != "125" || r.Reporter != "สมชาย" {
+	if r, _ := store.GetRecord(ctx, db, "k1"); r.ID != "125" || r.Reporter != "ผู้ร้องทดสอบ" {
 		t.Errorf("k1 = %+v", r)
 	}
 
@@ -146,7 +146,7 @@ func TestPushCreateAllocatesIDAndKeepsTextLiteral(t *testing.T) {
 	ctx := context.Background()
 	mustSync(t, s)
 
-	rec := store.Record{AcceptDate: "2026-11-15", Reporter: "สมชาย", Description: "=SUM(A1) แจ้งเหตุ",
+	rec := store.Record{AcceptDate: "2026-11-15", Reporter: "ผู้ร้องทดสอบ", Description: "=SUM(A1) แจ้งเหตุ",
 		Contact: "0812345678", District: "เมืองนครปฐม", State: "รอรับเรื่อง"}
 	created, err := store.CreateRecord(ctx, db, rec, officer)
 	if err != nil {
@@ -211,7 +211,7 @@ func TestPushLeavesFormulaKeyColumn(t *testing.T) {
 	if _, err := store.UpdateRecord(ctx, db, r.KeyID, r, officer); err != nil {
 		t.Fatal(err)
 	}
-	created, err := store.CreateRecord(ctx, db, store.Record{AcceptDate: "2026-11-15", Reporter: "สมชาย",
+	created, err := store.CreateRecord(ctx, db, store.Record{AcceptDate: "2026-11-15", Reporter: "ผู้ร้องทดสอบ",
 		Description: "แจ้งเหตุ", State: "รอรับเรื่อง"}, officer)
 	if err != nil {
 		t.Fatal(err)
@@ -282,7 +282,7 @@ func TestEditedTypeListReachesSheet(t *testing.T) {
 		t.Fatalf("district list edit: err = %v, want ErrInvalid", err)
 	}
 	// Officers: เจ้าหน้าที่ซ่อน is hidden in the sheet and must stay hidden on her new row.
-	if _, err := store.PutLookupList(ctx, db, "Officer", []string{"เจ้าหน้าที่ซ่อน", "สมศรี"}); err != nil {
+	if _, err := store.PutLookupList(ctx, db, "Officer", []string{"เจ้าหน้าที่ซ่อน", "เจ้าหน้าที่สอง"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Pull(ctx); err != nil { // before any push: keeps the local list
@@ -293,7 +293,7 @@ func TestEditedTypeListReachesSheet(t *testing.T) {
 		t.Fatalf("database Type column = %v, %v", f.Get("database", 1, 0), f.Get("database", 2, 0))
 	}
 	if f.Get("database", 1, 10) != "เจ้าหน้าที่ซ่อน" || f.Get("database", 1, 11) != true ||
-		f.Get("database", 2, 10) != "สมศรี" || f.Get("database", 2, 11) != "" {
+		f.Get("database", 2, 10) != "เจ้าหน้าที่สอง" || f.Get("database", 2, 11) != "" {
 		t.Fatalf("officer columns = %v %v / %v %v", f.Get("database", 1, 10), f.Get("database", 1, 11),
 			f.Get("database", 2, 10), f.Get("database", 2, 11))
 	}
@@ -335,7 +335,7 @@ func TestKickPushesWrite(t *testing.T) {
 	go func() { s.Loop(ctx); close(done) }()
 	defer func() { stop(); <-done }()
 
-	created, err := store.CreateRecord(ctx, db, store.Record{AcceptDate: "2026-11-15", Reporter: "สมชาย",
+	created, err := store.CreateRecord(ctx, db, store.Record{AcceptDate: "2026-11-15", Reporter: "ผู้ร้องทดสอบ",
 		Description: "แจ้งเหตุ", State: "รอรับเรื่อง"}, officer)
 	if err != nil {
 		t.Fatal(err)
@@ -353,7 +353,7 @@ func TestKickPushesWrite(t *testing.T) {
 // conflict, not be mistaken for "already written" (both edits carry the same new rev).
 func TestConcurrentEditsConflict(t *testing.T) {
 	f := template()
-	addRow(f, map[int]any{0: "k1", 1: "1", 3: "2026-01-05", 6: "สมชาย", 9: "กลิ่นเหม็น", 13: "รอรับเรื่อง"})
+	addRow(f, map[int]any{0: "k1", 1: "1", 3: "2026-01-05", 6: "ผู้ร้องทดสอบ", 9: "กลิ่นเหม็น", 13: "รอรับเรื่อง"})
 	a, dbA := device(t, f)
 	b, dbB := device(t, f)
 	ctx := context.Background()
@@ -409,7 +409,7 @@ func TestConcurrentEditsConflict(t *testing.T) {
 
 func TestResolveKeepSheetRestoresSheetVersion(t *testing.T) {
 	f := template()
-	addRow(f, map[int]any{0: "k1", 1: "1", 3: "2026-01-05", 6: "สมชาย", 9: "กลิ่นเหม็น", 13: "รอรับเรื่อง"})
+	addRow(f, map[int]any{0: "k1", 1: "1", 3: "2026-01-05", 6: "ผู้ร้องทดสอบ", 9: "กลิ่นเหม็น", 13: "รอรับเรื่อง"})
 	s, db := device(t, f)
 	ctx := context.Background()
 	mustSync(t, s)
@@ -448,7 +448,7 @@ func TestResolveKeepSheetRestoresSheetVersion(t *testing.T) {
 // into a conflict with itself on retry.
 func TestRetryAfterCrashIsIdempotent(t *testing.T) {
 	f := template()
-	addRow(f, map[int]any{0: "k1", 1: "1", 3: "2026-01-05", 6: "สมชาย", 9: "กลิ่นเหม็น"})
+	addRow(f, map[int]any{0: "k1", 1: "1", 3: "2026-01-05", 6: "ผู้ร้องทดสอบ", 9: "กลิ่นเหม็น"})
 	s, db := device(t, f)
 	ctx := context.Background()
 	mustSync(t, s)

@@ -13,7 +13,7 @@ import (
 
 func TestRecordsCSV(t *testing.T) {
 	var b bytes.Buffer
-	err := Records(&b, []store.Record{{ID: "0974/2569", AcceptDate: "2026-01-12", Reporter: "สมชาย",
+	err := Records(&b, []store.Record{{ID: "0974/2569", AcceptDate: "2026-01-12", Reporter: "ผู้ร้องทดสอบ",
 		Description: "=HYPERLINK(\"x\")", Contact: "-0812", Remark: "บรรทัด 1\nบรรทัด 2, มีจุลภาค"}})
 	if err != nil {
 		t.Fatal(err)
