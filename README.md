@@ -7,7 +7,7 @@ and all PCs share data through one Google Sheet, which is also the backup.
 The interface is in Thai. It is not tied to one agency: the complaint types, sub-types, officers,
 colours and icons are all set in Settings, so another office can use it with its own sheet.
 
-**Download:** get `DRT Complain Tracker_<version>_x64-setup.exe` from
+**Download:** get `DRT-Complain-Tracker_<version>_x64-setup.exe` from
 [Releases](https://github.com/worapon-st/DRT-Complain-tracker/releases) and run it.
 The installer is not code-signed, so Windows SmartScreen may warn on first run:
 click **More info → Run anyway**. An `.msi` is also provided for IT-managed installs.
