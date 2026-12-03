@@ -38,6 +38,9 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { base, token } = await getBackend()
+  // A plain browser tab on the Vite server has no backend: without this, Vite answers with
+  // index.html and the error reads `Unexpected token '<'`.
+  if (!base) throw new ApiError(0, 'หน้านี้เปิดในเบราว์เซอร์ ไม่ใช่หน้าต่างโปรแกรม — ใช้หน้าต่างที่ `npm run dev` เปิดให้ หรือตั้ง VITE_API_BASE ให้ชี้ไปที่เซิร์ฟเวอร์ที่รันเอง')
   const res = await fetch(base + path, {
     ...init,
     headers: { 'Content-Type': 'application/json', 'X-DRT-Token': token, ...init.headers },
