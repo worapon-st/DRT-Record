@@ -1,12 +1,12 @@
-import { S, PAGE, REGISTERS, activeOfficers, lookup, regInfo, type Drawer } from './state'
+import { S, PAGE, activeOfficers, lookup, regInfo, type Drawer } from './state'
 import type { Doc, Item, Rec } from './types'
 import { ICON, be, esc, fieldList, fmtDate, fmtDateTime, stateLook, styleFor, svg, typeIcon } from './ui'
-import { DOC_COLS, DOC_HEAD, DOC_SORTS, docCard, docFormBody, docViewBody } from './docs'
+import { DOC_SORTS, docCard, docFormBody, docViewBody } from './docs'
 
 const $ = (id: string) => document.getElementById(id)!
 
 export const SORTS: [string, string][] = [
-  ['acceptDate', 'วันที่รับเรื่อง'], ['id', 'เลขที่'], ['reporter', 'ผู้ร้อง'], ['district', 'อำเภอ'],
+  ['acceptDate', 'วันที่รับเรื่อง'], ['id', 'เลขที่'], ['topic', 'หัวข้อ'], ['reporter', 'ผู้ร้อง'], ['district', 'อำเภอ'],
   ['type', 'ประเภท'], ['state', 'สถานะ'], ['officer', 'เจ้าหน้าที่'],
 ]
 
@@ -20,52 +20,55 @@ export const sortsFor = () => (S.reg === 'record' ? SORTS : DOC_SORTS)
 export function renderLedger() {
   const f = S.f
   const isRec = S.reg === 'record'
+  const info = regInfo(S.reg)
   $('main').innerHTML = `
-  <section aria-label="ทะเบียน${regInfo(S.reg).label}" class="flex flex-col gap-6">
+  <section aria-label="ทะเบียน${info.label}" class="flex flex-col gap-6">
     <div id="conflicts"></div>
-    <div role="tablist" aria-label="ทะเบียน" class="flex flex-wrap gap-x-9 gap-y-2 border-b border-stone-200">
-      ${REGISTERS.map((r) => {
-        const on = r.id === S.reg
-        return `<button type="button" role="tab" aria-selected="${on}" data-act="pickReg" data-v="${r.id}"
-          class="-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0 pb-3 pt-0 text-[15px] hover:text-stone-900
-          ${on ? 'border-stone-900 font-semibold text-stone-900' : 'border-transparent text-stone-500'}">${r.label}</button>`
-      }).join('')}
+    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div>
+        <p class="m-0 text-[13px] font-semibold text-stone-500">ทะเบียน</p>
+        <h1 class="h-title m-0 text-[30px] leading-[1.25]">${info.label}</h1>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <button type="button" class="btn btn-s" data-act="exportCsv" title="บันทึกรายการที่แสดงตามตัวกรองตอนนี้เป็นไฟล์ CSV ในโฟลเดอร์ Downloads">ส่งออก CSV</button>
+        <button type="button" class="btn btn-p" data-act="newRecord">${svg(ICON.plus, 16, 2)}${isRec ? 'เพิ่มเรื่อง' : 'ลงรับหนังสือ'}</button>
+      </div>
     </div>
-    <div class="flex flex-wrap items-end gap-3">
-      <div class="flex min-w-0 flex-[1_1_300px] flex-col gap-2">
-        <label for="rec-search" class="label">ค้นหา</label>
-        <div class="relative">
-          <span class="absolute left-4 top-[15px] text-stone-500">${svg(ICON.search, 18)}</span>
-          <input id="rec-search" type="search" class="field pl-[46px]" value="${esc(f.q)}" data-on="q"
-            placeholder="${isRec ? 'เลขที่ ผู้ร้อง รายละเอียด อำเภอ หรือเจ้าหน้าที่' : 'เลขที่ เรื่อง ผู้ส่ง เลขที่หนังสือ หรือเจ้าหน้าที่'}">
+    <div class="panel flex flex-col gap-4 p-4">
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex min-w-0 flex-[1_1_300px] flex-col gap-1.5">
+          <label for="rec-search" class="label">ค้นหา</label>
+          <div class="relative">
+            <span class="pointer-events-none absolute inset-y-0 left-3 grid place-items-center text-stone-400">${svg(ICON.search, 18)}</span>
+            <input id="rec-search" type="search" class="field pl-10" value="${esc(f.q)}" data-on="q"
+              placeholder="${isRec ? 'เลขที่ หัวข้อ ผู้ร้อง รายละเอียด อำเภอ หรือเจ้าหน้าที่' : 'เลขที่ หัวข้อ เรื่อง ผู้ส่ง เลขที่หนังสือ หรือเจ้าหน้าที่'}">
+          </div>
+        </div>
+        <div class="flex max-w-[190px] flex-[1_1_150px] flex-col gap-1.5">
+          <label for="rec-from" class="label">${isRec ? 'รับเรื่องตั้งแต่' : 'รับหนังสือตั้งแต่'}</label>
+          <input id="rec-from" type="date" class="field" value="${esc(f.from)}" data-on="from">
+        </div>
+        <div class="flex max-w-[190px] flex-[1_1_150px] flex-col gap-1.5">
+          <label for="rec-to" class="label">ถึง</label>
+          <input id="rec-to" type="date" class="field" value="${esc(f.to)}" data-on="to">
+        </div>
+        <div class="flex max-w-[300px] flex-[1_1_220px] flex-col gap-1.5">
+          <label for="rec-sort" class="label">เรียงตาม</label>
+          <div class="flex gap-2">
+            <select id="rec-sort" class="field min-w-0 flex-1" data-on="sort">
+              ${sortsFor().map(([v, l]) => `<option value="${v}" ${v === f.sort ? 'selected' : ''}>${l}</option>`).join('')}
+            </select>
+            <button type="button" id="sort-dir" class="btn-s grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg"
+              data-act="flipDir"></button>
+            <button type="button" class="btn-s grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-lg" data-act="clearSort"
+              aria-label="ล้างการเรียงและตัวกรอง" title="ล้างการเรียงและตัวกรอง (กลับไปเรียงตามวันที่รับ ล่าสุดก่อน)">${svg(ICON.broom, 18)}</button>
+          </div>
         </div>
       </div>
-      <div class="flex max-w-[200px] flex-[1_1_150px] flex-col gap-2">
-        <label for="rec-from" class="label">${isRec ? 'รับเรื่องตั้งแต่' : 'รับหนังสือตั้งแต่'}</label>
-        <input id="rec-from" type="date" class="field px-3" value="${esc(f.from)}" data-on="from">
-      </div>
-      <div class="flex max-w-[200px] flex-[1_1_150px] flex-col gap-2">
-        <label for="rec-to" class="label">ถึง</label>
-        <input id="rec-to" type="date" class="field px-3" value="${esc(f.to)}" data-on="to">
-      </div>
-      <div class="flex max-w-[240px] flex-[1_1_180px] flex-col gap-2">
-        <label for="rec-sort" class="label">เรียงตาม</label>
-        <div class="flex">
-          <select id="rec-sort" class="field min-w-0 flex-1" data-on="sort">
-            ${sortsFor().map(([v, l]) => `<option value="${v}" ${v === f.sort ? 'selected' : ''}>${l}</option>`).join('')}
-          </select>
-          <button type="button" id="sort-dir" class="btn-s grid h-12 w-12 shrink-0 cursor-pointer place-items-center border-l-0"
-            data-act="flipDir"></button>
-          <button type="button" class="btn-s grid h-12 w-12 shrink-0 cursor-pointer place-items-center border-l-0" data-act="clearSort"
-            aria-label="ล้างการเรียงและตัวกรอง" title="ล้างการเรียงและตัวกรอง (กลับไปเรียงตามวันที่รับ ล่าสุดก่อน)">${svg(ICON.broom, 18)}</button>
-        </div>
-      </div>
-      <button type="button" class="btn btn-s h-12" data-act="exportCsv" title="บันทึกรายการที่แสดงตามตัวกรองตอนนี้เป็นไฟล์ CSV ในโฟลเดอร์ Downloads">ส่งออก CSV</button>
-      <button type="button" class="btn btn-p h-12" data-act="newRecord">${svg(ICON.plus, 16, 2)}${isRec ? 'เพิ่มเรื่อง' : 'ลงรับหนังสือ'}</button>
+      <div id="chips" class="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-stone-100 pt-4"></div>
     </div>
-    <div id="chips" class="flex flex-wrap items-center gap-x-9 gap-y-3"></div>
   </section>
-  <div id="results" class="mt-[60px] flex flex-col gap-[72px]"></div>`
+  <div id="results" class="mt-10 flex flex-col gap-12"></div>`
   renderSortDir()
   renderConflicts()
   renderResults()
@@ -95,11 +98,13 @@ function renderChips() {
   years.sort((a, b) => b.localeCompare(a))
   const types = S.reg !== 'record' ? [] : [...new Set([...lookup('Type'), ...S.records.map((r) => r.type).filter(Boolean)])]
   el.innerHTML = `
-    <div role="group" aria-label="ปี" class="flex flex-wrap gap-2">
+    <div role="group" aria-label="ปี" class="flex flex-wrap items-center gap-2">
+      <span class="mr-1 text-[13px] text-stone-500">ปี</span>
       ${years.map((y) => chip(S.f.year === y, 'pickYear', y, `${be(y)}`)).join('')}
       ${chip(S.f.year === '', 'pickYear', '', 'ทุกปี')}
     </div>
-    <div role="group" aria-label="ประเภท" class="flex flex-wrap gap-2 ${types.length ? '' : 'hidden'}">
+    <div role="group" aria-label="ประเภท" class="flex flex-wrap items-center gap-2 ${types.length ? '' : 'hidden'}">
+      <span class="mr-1 text-[13px] text-stone-500">ประเภท</span>
       ${types.map((t) => {
         const st = styleFor(t, styles())
         const on = S.f.types.has(t)
@@ -127,13 +132,14 @@ export function renderResults() {
   if (!recs.length) {
     const fresh = !S.status?.lastPull && !(isRec ? S.records : S.docs).length && !S.f.q && !S.f.from && !S.f.to
     el.innerHTML = `
-      <div class="max-w-[560px] border-t border-stone-200 py-12">
-        <h2 class="h-serif m-0 mb-3 text-[22px] leading-[1.4]">${fresh ? 'ยังไม่มีข้อมูลในเครื่องนี้' : `ไม่พบ${noun}ที่ตรงกับตัวกรอง`}</h2>
-        <p class="m-0 mb-6 text-stone-600">${fresh
+      <div class="panel flex flex-col items-start gap-3 p-10">
+        <span class="grid h-12 w-12 place-items-center rounded-full bg-ink-soft text-ink">${svg(fresh ? ICON.inbox : ICON.search, 22, 1.6)}</span>
+        <h2 class="h-title m-0 text-[20px] leading-[1.4]">${fresh ? 'ยังไม่มีข้อมูลในเครื่องนี้' : `ไม่พบ${noun}ที่ตรงกับตัวกรอง`}</h2>
+        <p class="m-0 max-w-[560px] text-stone-600">${fresh
           ? `ตั้งค่า Google Sheet ในหน้า “ตั้งค่า” แล้วกด “ซิงก์” หรือเริ่มบันทึก${noun}ใหม่ได้เลย`
           : 'ลองล้างคำค้นหา ขยายช่วงวันที่ หรือเลือกปีอื่น'}</p>
-        ${fresh ? `<button type="button" class="btn btn-s" data-act="tab" data-v="settings">ไปที่ตั้งค่า</button>`
-                : `<button type="button" class="btn btn-s" data-act="clearFilters">ล้างตัวกรอง</button>`}
+        ${fresh ? `<button type="button" class="btn btn-s mt-2" data-act="tab" data-v="settings">ไปที่ตั้งค่า</button>`
+                : `<button type="button" class="btn btn-s mt-2" data-act="clearFilters">ล้างตัวกรอง</button>`}
       </div>`
     return
   }
@@ -145,59 +151,82 @@ export function renderResults() {
   }
   el.innerHTML = [...groups].map(([y, list]) => {
     const n = S.shown[y] ?? PAGE
-    const open = isRec ? ` · ยังไม่ยุติ ${(list as Rec[]).filter((r) => r.state !== 'ยุติ').length.toLocaleString('th-TH')}` : ''
+    const open = isRec ? (list as Rec[]).filter((r) => r.state !== 'ยุติ').length : 0
     const render = (r: Item) => (isRec ? card(r as Rec) : docCard(r as Doc))
-    const head = isRec ? REC_HEAD : DOC_HEAD(S.reg as Doc['register'])
     return `
     <section aria-label="ปี ${y ? be(y) : 'ไม่ระบุ'}">
-      <div class="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3 border-b border-stone-200 pb-3">
-        <h2 class="h-serif m-0 text-[clamp(48px,7vw,84px)] leading-none tracking-[-0.03em]">${y ? be(y) : 'ไม่ระบุปี'}</h2>
-        <p class="m-0 text-[13px] text-stone-600">${list.length.toLocaleString('th-TH')} ${noun}${open}${y ? ` · ค.ศ. ${y}` : ''}</p>
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <h2 class="h-serif m-0 text-[clamp(44px,5vw,64px)] leading-none tracking-[-0.03em] text-stone-900">${y ? be(y) : 'ไม่ระบุปี'}</h2>
+        <p class="m-0 flex flex-wrap items-center gap-2 text-[13px] text-stone-600">
+          <span class="pill border-stone-200 bg-white text-stone-700">${list.length.toLocaleString('th-TH')} ${noun}</span>
+          ${isRec ? `<span class="pill border-amber-200 bg-amber-50 text-amber-800">ยังไม่ยุติ ${open.toLocaleString('th-TH')}</span>` : ''}
+          ${y ? `<span class="text-stone-500">ค.ศ. ${y}</span>` : ''}</p>
       </div>
       <div class="flex flex-col gap-2">
-        <div aria-hidden="true" class="hidden gap-x-6 px-5 pb-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-stone-500 md:grid ${isRec ? REC_COLS : DOC_COLS}">
-          ${head.map((h) => `<span class="truncate">${h}</span>`).join('')}
-        </div>
         ${list.slice(0, n).map(render).join('')}
       </div>
-      ${list.length > n ? `<div class="mt-9 flex justify-center"><button type="button" class="btn btn-s" data-act="more" data-v="${y}">แสดงเพิ่ม (${(list.length - n).toLocaleString('th-TH')} ${noun})</button></div>` : ''}
+      ${list.length > n ? `<div class="mt-6 flex justify-center"><button type="button" class="btn btn-s" data-act="more" data-v="${y}">แสดงเพิ่ม (${(list.length - n).toLocaleString('th-TH')} ${noun})</button></div>` : ''}
     </section>`
   }).join('')
 }
 
-/** Record rows: one complaint per line, the columns under REC_HEAD (stacked on narrow screens). */
-const REC_COLS = 'md:grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,9rem)_minmax(0,8rem)_minmax(0,8rem)_minmax(0,9.5rem)]'
-const REC_HEAD = ['เลขที่ / วันที่', 'เรื่อง', 'ผู้ร้อง', 'อำเภอ', 'เจ้าหน้าที่', 'สถานะ']
-
-/** One column of a row; the label shows only when the row is stacked (no header row). */
-export const rowCell = (label: string, html: string) =>
-  `<span class="flex min-w-0 items-baseline gap-2 text-[13px] leading-normal md:block md:truncate">
-    <span class="w-20 shrink-0 text-stone-500 md:hidden">${label}</span><span class="min-w-0 truncate">${html || '—'}</span></span>`
+// ---- rows: a white card per item, title line, meta line with icons, date on the right ----
 
 /** The shell shared by record and letter rows. */
-export const rowClass = 'card relative grid w-full cursor-pointer grid-cols-1 gap-x-6 gap-y-1.5 border border-stone-200 bg-stone-50 px-5 py-4 text-left text-stone-900 transition-colors hover:border-stone-300 hover:bg-stone-100 md:items-center'
+export const rowClass = 'group relative grid w-full cursor-pointer grid-cols-[44px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 overflow-hidden rounded-xl border border-stone-200/80 bg-white px-5 py-4 text-left text-stone-900 shadow-[0_1px_2px_rgba(28,25,23,0.04)] transition-[border-color,box-shadow] hover:border-stone-300 hover:shadow-[0_6px_20px_rgba(28,25,23,0.07)] md:grid-cols-[44px_minmax(0,1fr)_auto]'
 
-export const idCell = (id: string, date: string, pin: string) => `
-  <span class="flex items-baseline gap-3 md:flex-col md:gap-0.5">
-    <span class="text-[13px] font-semibold tabular-nums">${id ? esc(id) : '<span class="font-normal text-stone-400">รอเลขที่</span>'}</span>
-    <span class="text-[13px] text-stone-600">${esc(fmtDate(date))}</span>
-    ${pin ? `<span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500" title="${esc(pin)}">ปักหมุด</span>` : ''}
+/** The round badge on the left of a row, tinted with the item's colour. */
+export const avatar = (inner: string, color: string) =>
+  `<span aria-hidden="true" class="grid h-11 w-11 place-items-center rounded-full" style="background:${esc(color)}1a">${inner}</span>`
+
+/** Title, then the ID after a hairline, then any pills. */
+export const rowTitle = (title: string, id: string, pills: string) => `
+  <span class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+    <span class="min-w-0 max-w-full truncate text-[16px] font-semibold leading-[1.5]" title="${esc(title)}">${esc(title) || '—'}</span>
+    <span class="border-l border-stone-200 pl-3 text-[13px] tabular-nums ${id ? 'text-stone-500' : 'text-stone-400'}">${id ? esc(id) : 'รอเลขที่'}</span>
+    ${pills}
+  </span>`
+
+export const pinPill = (pin: string) =>
+  pin ? `<span class="pill border-ink/20 bg-ink-soft text-ink" title="${esc(pin)}">ปักหมุด</span>` : ''
+
+/** One icon + text in the meta line; empty values are left out. */
+export const metaItem = (icon: string, text: string, title = '') =>
+  text ? `<span class="meta" ${title ? `title="${esc(title)}"` : ''}>${icon}<span class="truncate">${esc(text)}</span></span>` : ''
+
+export const metaLine = (items: string[]) =>
+  `<span class="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">${items.join('')}</span>`
+
+/** The date column on the right, with a chevron that darkens on hover. */
+export const rowRight = (date: string, label: string) => `
+  <span class="flex items-center gap-4 max-md:col-start-2 max-md:justify-between">
+    <span class="md:text-right"><span class="block text-[14px] tabular-nums text-stone-800">${esc(fmtDate(date))}</span>
+      <span class="block text-[12px] text-stone-500">${label}</span></span>
+    <span aria-hidden="true" class="text-stone-300 transition-colors group-hover:text-stone-600">${svg(ICON.chevron, 18)}</span>
   </span>`
 
 function card(r: Rec) {
   const st = stateLook(r.state)
   const ty = styleFor(r.type, styles())
+  const sub = styleFor(r.subType, subStyles())
+  const title = r.topic || r.description
   return `
-  <button type="button" class="${rowClass} ${REC_COLS}"
-    data-act="open" data-reg="record" data-v="${esc(r.keyId)}" aria-label="เรื่อง ${esc(r.id || 'ใหม่')} ${esc(r.reporter)}">
-    <span aria-hidden="true" class="absolute -right-px -top-px h-5 w-5 [clip-path:polygon(0_0,100%_0,100%_100%)]" style="background:${st.color}"></span>
-    ${idCell(r.id, r.acceptDate, r.pin)}
+  <button type="button" class="${rowClass}"
+    data-act="open" data-reg="record" data-v="${esc(r.keyId)}" aria-label="เรื่อง ${esc(r.id || 'ใหม่')} ${esc(title)}">
+    <span aria-hidden="true" class="absolute right-0 top-0 h-4 w-4 [clip-path:polygon(0_0,100%_0,100%_100%)]" style="background:${st.color}"></span>
+    ${avatar(typeIcon(ty.icon, ty.color, 20), ty.color)}
     <span class="flex min-w-0 flex-col gap-1">
-      <span class="truncate text-[15px] leading-[1.5]" title="${esc(r.description)}">${esc(r.description)}</span>
-      <span class="flex min-w-0 items-center gap-2 text-[13px] text-stone-600">${typeIcon(ty.icon, ty.color)}<span class="truncate">${esc(r.type) || 'ไม่ระบุประเภท'}${r.subType ? ` · ${esc(r.subType)}` : ''}</span></span>
+      ${rowTitle(title, r.id, `<span class="pill ${st.chip}"><span aria-hidden="true" class="h-1.5 w-1.5 rounded-full" style="background:${st.color}"></span>${esc(r.state) || 'ไม่ระบุสถานะ'}</span>${pinPill(r.pin)}`)}
+      ${r.topic ? `<span class="truncate text-[14px] leading-[1.6] text-stone-600" title="${esc(r.description)}">${esc(r.description)}</span>` : ''}
+      ${metaLine([
+        r.type ? `<span class="meta">${typeIcon(ty.icon, ty.color, 15)}<span class="truncate">${esc(r.type)}</span></span>` : metaItem(svg(ICON.tag, 15), 'ไม่ระบุประเภท'),
+        r.subType ? `<span class="meta">${typeIcon(sub.icon, sub.color, 15)}<span class="truncate">${esc(r.subType)}</span></span>` : '',
+        metaItem(svg(ICON.user, 15), r.reporter, 'ผู้ร้อง'),
+        metaItem(svg(ICON.pin, 15), r.district, 'อำเภอ'),
+        metaItem(svg(ICON.badge, 15), r.officer, 'เจ้าหน้าที่'),
+      ])}
     </span>
-    ${rowCell('ผู้ร้อง', esc(r.reporter))}${rowCell('อำเภอ', esc(r.district))}${rowCell('เจ้าหน้าที่', esc(r.officer))}
-    ${rowCell('สถานะ', `<span class="inline-flex items-center gap-1.5 pr-4"><span aria-hidden="true" class="h-2 w-2 shrink-0" style="background:${st.color}"></span>${esc(r.state) || '—'}</span>`)}
+    ${rowRight(r.acceptDate, 'วันที่รับเรื่อง')}
   </button>`
 }
 
@@ -226,7 +255,7 @@ export function renderConflicts() {
 // ---- drawer -----------------------------------------------------------------------
 
 const FIELDS: [keyof Rec, string][] = [
-  ['id', 'เลขที่'], ['acceptDate', 'วันที่รับเรื่อง'], ['receiveDate', 'วันที่ลงรับ'], ['channel', 'ช่องทาง'],
+  ['id', 'เลขที่'], ['topic', 'หัวข้อ'], ['acceptDate', 'วันที่รับเรื่อง'], ['receiveDate', 'วันที่ลงรับ'], ['channel', 'ช่องทาง'],
   ['reporter', 'ผู้ร้อง'], ['contact', 'ติดต่อ'], ['address', 'ที่อยู่'], ['district', 'อำเภอ'],
   ['type', 'ประเภท'], ['subType', 'ประเภทย่อย'], ['officer', 'เจ้าหน้าที่ผู้รับผิดชอบ'], ['remark', 'หมายเหตุ'], ['pin', 'ปักหมุด'],
 ]
@@ -247,15 +276,15 @@ export function renderDrawer() {
   root.innerHTML = `
   <div class="fixed inset-0 z-20 flex justify-end">
     <button type="button" aria-label="ปิด" class="absolute inset-0 cursor-default border-0 bg-stone-900/30" data-act="closeDrawer"></button>
-    <aside aria-label="${heading}" class="relative flex h-full w-[min(600px,100%)] flex-col overflow-y-auto border-l border-stone-300 bg-stone-50">
-      <div class="sticky top-0 z-10 flex h-[72px] items-center justify-between gap-3 border-b border-stone-200 bg-stone-50 px-[clamp(24px,4vw,48px)]">
+    <aside aria-label="${heading}" class="relative flex h-full w-[min(600px,100%)] flex-col overflow-y-auto rounded-l-2xl bg-white shadow-[-24px_0_64px_rgba(28,25,23,0.16)]">
+      <div class="sticky top-0 z-10 flex h-16 items-center justify-between gap-3 border-b border-stone-100 bg-white/95 px-[clamp(24px,4vw,40px)] backdrop-blur">
         <span class="text-[13px] font-semibold tabular-nums">${heading}</span>
-        <button type="button" class="btn-g grid h-11 w-11 cursor-pointer place-items-center" aria-label="ปิด" data-act="closeDrawer">${svg(ICON.close, 18)}</button>
+        <button type="button" class="btn-g grid h-10 w-10 cursor-pointer place-items-center" aria-label="ปิด" data-act="closeDrawer">${svg(ICON.close, 18)}</button>
       </div>
       ${d.mode === 'view' ? (isRec ? viewBody(d) : docViewBody(d, historyBlock(d))) : isRec ? formBody(d) : docFormBody(d)}
     </aside>
   </div>`
-  if (d.mode !== 'view') (document.getElementById('f-description') as HTMLTextAreaElement | null)?.focus()
+  if (d.mode !== 'view') (document.getElementById('f-topic') as HTMLInputElement | null)?.focus()
 }
 
 /** Who deleted the item and why: only deletes are logged. Empty for an item still in use. */
@@ -282,8 +311,8 @@ function viewBody(d: Drawer) {
   return `
   <div class="flex flex-1 flex-col gap-9 px-[clamp(24px,4vw,48px)] pb-12 pt-9">
     <div class="flex flex-col gap-4">
-      <span class="self-start border px-3 py-1 text-[11px] font-semibold uppercase leading-[1.4] tracking-[0.08em] ${st.chip}">${esc(r.state || 'ไม่ระบุสถานะ')}</span>
-      <h2 class="h-serif m-0 whitespace-pre-wrap text-[22px] leading-normal tracking-[-0.01em]">${esc(r.description)}</h2>
+      <span class="pill self-start px-3 py-1 text-[13px] ${st.chip}">${esc(r.state || 'ไม่ระบุสถานะ')}</span>
+      <h2 class="h-title m-0 whitespace-pre-wrap text-[22px] leading-normal">${esc(r.description)}</h2>
       ${deleted ? `<p class="m-0 text-[13px] font-semibold text-red-600">ลบแล้วเมื่อ ${esc(fmtDateTime(r.deletedAt!))}</p>` : ''}
     </div>
     ${fieldList(FIELDS.map(([k, label]) => {
@@ -323,7 +352,8 @@ function formBody(d: Drawer) {
   const r = d.draft as Rec
   return `
   <form class="flex flex-1 flex-col gap-6 px-[clamp(24px,4vw,48px)] pb-12 pt-9" data-form="record" novalidate>
-    <h2 class="h-serif m-0 text-[22px] leading-[1.4]">${d.mode === 'new' ? 'บันทึกเรื่องใหม่' : 'แก้ไขเรื่อง'}</h2>
+    <h2 class="h-title m-0 text-[22px] leading-[1.4]">${d.mode === 'new' ? 'บันทึกเรื่องใหม่' : 'แก้ไขเรื่อง'}</h2>
+    ${input('topic', 'หัวข้อ', r.topic, 'text', 'สรุปเรื่องสั้น ๆ เช่น กลิ่นเหม็นจากโรงงาน')}
     <div class="flex flex-col gap-2">
       <label for="f-description" class="label">รายละเอียดเรื่อง</label>
       <textarea id="f-description" class="field" rows="4" data-draft="description" placeholder="ผู้ร้องแจ้งเรื่องอะไร ที่ไหน">${esc(r.description)}</textarea>
@@ -377,9 +407,9 @@ export function renderDialog() {
   <div class="fixed inset-0 z-30 grid place-items-center p-6">
     <div aria-hidden="true" class="absolute inset-0 bg-stone-900/40"></div>
     <form role="dialog" aria-modal="true" aria-labelledby="cf-title" data-form="confirm" novalidate
-      class="relative flex w-[min(520px,100%)] flex-col gap-6 border border-stone-300 bg-stone-50 p-[clamp(24px,4vw,36px)]">
+      class="relative flex w-[min(520px,100%)] flex-col gap-6 rounded-2xl bg-white p-[clamp(24px,4vw,36px)] shadow-[0_24px_64px_rgba(28,25,23,0.2)]">
       <div>
-        <h2 id="cf-title" class="h-serif m-0 text-[22px] leading-[1.4]">${title}</h2>
+        <h2 id="cf-title" class="h-title m-0 text-[22px] leading-[1.4]">${title}</h2>
         <p class="m-0 mt-2 text-stone-600">${body}</p>
       </div>
       <div class="flex flex-col gap-2">

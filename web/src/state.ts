@@ -61,7 +61,8 @@ export const S = {
     prev: null as Stats | null, // the year before, for the dashed trend lines
   },
   // The PDF export dialog: open, and the report parts ticked (stats.ts PDF_PARTS ids).
-  pdf: { open: false, sel: new Set<string>(['kpis', 'month', 'trend', 'heat', 'types', 'districts', 'states']) },
+  // off: per drop-down field (stats.ts PDF_FILTERS keys), the values left unticked: records with them aren't counted.
+  pdf: { open: false, sel: new Set<string>(['kpis', 'month', 'trend', 'heat', 'types', 'districts', 'states']), off: {} as Record<string, Set<string>> },
 }
 
 /** Values of one lookup list from the sheet's `database` tab. */
@@ -80,10 +81,10 @@ const today = () => new Date().toISOString().slice(0, 10)
 export const blankRec = (): Rec => ({
   keyId: '', id: '', key: '', acceptDate: today(), receiveDate: '', channel: '',
   reporter: '', address: '', contact: '', description: '', district: '', type: '', subType: '',
-  state: lookup('State')[0] ?? '', officer: '', remark: '', pin: '', rev: 0, updatedAt: '',
+  state: lookup('State')[0] ?? '', officer: '', remark: '', pin: '', topic: '', rev: 0, updatedAt: '',
 })
 
 export const blankDoc = (register: Doc['register']): Doc => ({
   keyId: '', register, id: '', acceptDate: today(), bookDate: '', sender: '', bookNumber: '',
-  description: '', ref: '', officer: '', pin: '', rev: 0, updatedAt: '',
+  description: '', ref: '', officer: '', pin: '', topic: '', rev: 0, updatedAt: '',
 })

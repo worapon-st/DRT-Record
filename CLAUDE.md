@@ -22,8 +22,10 @@ When smoke-testing with curl from Git Bash on Windows, send Thai JSON from a UTF
 Done: the scaffold, record CRUD with the change log, the `report` and `extra-doc` registers, Google Sheets sync (`server/internal/syncer`) over a service account or the Apps Script web app (`appscript/`), the Ledger, Statistics and Settings screens, automatic sync, and CSV/PDF export. The sync has only been tested against the in-memory fake (`sheets/fake.go`) and an httptest stand-in for the web app, not a real sheet or deployment. Design inputs:
 
 - `ARCHITECTURE.md` — the spec: goals, features, tech stack. Treat it as the source of truth.
-- `complain tracker desktop app.html` — the "Ledger" UI prototype (local only, git-ignored: a bundled file whose contents can't be checked for real data). It is a bundled single file with 4 embedded pages: Ledger, Statistics, Settings and a Type-icon picker. It is the visual and UX reference.
-- `DESIGN.md` — the "ThoughtStream" blog design system. It is unrelated to this app and is only a placeholder. Do not follow it. Follow the Ledger prototype instead.
+- `complain tracker desktop app.html` — the original "Ledger" UI prototype (local only, git-ignored). It defined the screens and UX; the visual style has since moved on (see "Visual style" below).
+- `DESIGN.md` — the "ThoughtStream" blog design system. It is unrelated to this app and is only a placeholder. Do not follow it.
+
+Visual style (`web/src/style.css`): a dark ink-navy sidebar (`bg-side`), white rounded `.panel`s on a soft canvas, rounded controls (`.field`, `.btn` rounded-lg, `.chip` rounded-full, `.pill` for states), one accent `ink` (#2b4a6f) for primary actions, selection and the key figure. Titles use `.h-title` (Sarabun semibold); Baskerville (`.h-serif`) is kept for the big year and figures.
 
 ## What the app is
 
@@ -52,7 +54,7 @@ Go middleware order is `cors → auth`. The token header triggers a CORS preflig
 - `POST /records` takes `{record, officer}`. `PUT /records/:keyId` takes `{record, officer, reason}`. `DELETE /records/:keyId` takes `{rev, officer, reason}` and soft-deletes.
 - `GET /lookups` returns the lookup lists (empty until sync fills them). `PUT /lookups/:kind {values}` replaces the `Type`, `SubType` or `Officer` list (Settings' list editors, `store/lookups.go`); it is marked edited, the next push writes that column of the `database` tab (`pushLists`, header found in row 1), and pulls keep the local list until then. An officer keeps its `OfficerHidden` flag by name, and the push rewrites `OfficerHidden` row-aligned with `Officer`. Renaming doesn't touch existing records.
 - Letter registers (`report` = หนังสือรายงานผล, `extra-doc` = หนังสือเข้าอื่น) share one `docs` table (column `register`) and the same shape of API under `/docs/:register` (list, `/years`, `/:keyId` GET/PUT/DELETE). Code lives in `store/docs.go`; the outbox row carries the register.
-- `GET /stats?year=&district=&from=&to=` returns the aggregates for the Statistics screen (`store/stats.go`). A `from`/`to` date range replaces the year (months of different years add up). Officers hidden in the sheet (`OfficerHidden`) or switched off in Settings (`inactiveOfficers`) are left out of the officer breakdown; their records still count in the totals.
+- `GET /stats?year=&district=&from=&to=` returns the aggregates for the Statistics screen (`store/stats.go`). A `from`/`to` date range replaces the year (months of different years add up). Repeated `only.<field>=v` (fields in `store.OnlyColumns`: type, subType, district, channel, state, officer; `v` empty = not filled in) counts only records with one of those values; the PDF dialog's value pickers (`PDF_FILTERS` in `stats.ts`) use it to refetch narrowed figures before printing. Officers hidden in the sheet (`OfficerHidden`) or switched off in Settings (`inactiveOfficers`) are left out of the officer breakdown; their records still count in the totals.
 - Errors: 400 for invalid input, 404 for not found or already deleted, 409 when the rev is stale.
 
 Invariants that sync code must keep:
@@ -82,7 +84,7 @@ Go sidecar (Gin)
    └─ export/  CSV files (PDF is printed by the frontend)
 ```
 
-Frontend (`web/src`): plain TypeScript, no framework. Each screen is a `render*` function that rebuilds its HTML from the global state `S` (`state.ts`): `ledger.ts` (one item per full-width row, `rowClass`/`rowCell`, with column headings; `docs.ts` for letter rows/forms), `stats.ts` (hand-made SVG/div charts) and `settings.ts`. The PDF report is `printReport` in `stats.ts`, rendered into `#print` and printed with `window.print()`; the `@media print` / `@page` rules in `style.css` set A4 portrait and keep each `.pfig` on one page. Events are delegated in `main.ts` through `data-act`, `data-on`, `data-draft`, `data-dlg`, `data-set`, `data-file` and `data-token` attributes. Escape every value with `esc()` (`ui.ts`). Dates are shown in the Buddhist-era calendar (`be()`, `fmtDate`).
+Frontend (`web/src`): plain TypeScript, no framework. Each screen is a `render*` function that rebuilds its HTML from the global state `S` (`state.ts`): `ledger.ts` (one white card per item: `rowClass`, `avatar`, `rowTitle`, `metaLine`, `rowRight`; `docs.ts` for letter rows/forms), `stats.ts` (hand-made SVG/div charts) and `settings.ts`. The PDF report is `printReport` in `stats.ts`, rendered into `#print` and printed with `window.print()`; the `@media print` / `@page` rules in `style.css` set A4 portrait and keep each `.pfig` on one page. Events are delegated in `main.ts` through `data-act`, `data-on`, `data-draft`, `data-dlg`, `data-set`, `data-file` and `data-token` attributes. Escape every value with `esc()` (`ui.ts`). Dates are shown in the Buddhist-era calendar (`be()`, `fmtDate`).
 
 Decisions already made:
 - The Go backend runs as a Tauri sidecar.
@@ -115,8 +117,8 @@ How `syncer` implements these:
 Template: "Redesign [Template] DRT-Record" in the owner's Google Drive (its file id is kept out of the repo).
 
 - The header row of each synced tab is found by scanning the first 12 rows for `KeyID`, `ID` in A–B (`findLayouts`); the template has it on row 5 for `record`.
-- `report` / `extra-doc` tabs: A–J are KeyID, ID, AcceptDate, BookDate, Sender, BookNumber, Description, Ref, Officer, Pin; the app's columns are L Rev, M DeletedAt, N WrittenBy. This column order is an assumption not yet checked against the real tabs.
-- `record` tab: columns A–Q are the app's data: KeyID, ID, Key, AcceptDate, ReceiveDate, Channel, Reporter, Adress (sic), Contact, Description, District, Type, SubType, State, Officer, Remark, Pin.
+- `report` / `extra-doc` tabs: A–J are KeyID, ID, AcceptDate, BookDate, Sender, BookNumber, Description, Ref, Officer, Pin; K is Topic (added by the app; `ensureLayout` writes the header if blank); the app's columns are L Rev, M DeletedAt, N WrittenBy. This column order is an assumption not yet checked against the real tabs.
+- `record` tab: columns A–Q are the app's data: KeyID, ID, Key, AcceptDate, ReceiveDate, Channel, Reporter, Adress (sic), Contact, Description, District, Type, SubType, State, Officer, Remark, Pin; R is Topic (หัวข้อ, a short headline added by the app; `ensureLayout` writes the header if blank). Every ledger shows Topic as its own column.
 - `KeyID` is the unique key. `ID` can repeat, so never key on `ID`.
 - Column A (KeyID) is computed by an array formula in the header cell (e.g. `R20260974` for 0974/2569), in `record`, `report` and `extra-doc`. Push never writes column A: any value typed under the formula blocks it (`#REF!`), every KeyID goes blank, and a pull would then drop those records. A new row is written from column B, then A is read back and the local record, its change_log and outbox rows are re-keyed from the temporary UUID to the sheet's KeyID (the UUID is written only if A stays blank, i.e. the tab has no formula). A row with an ID but no KeyID, or a `#…` header, stops sync with `ErrKeyColumn` (code `key_column`). Crash retries find their row by the WrittenBy marker.
 - Columns S–AC (Month, Year, IsClosed, IsOpen, DaysOpen, DupMOI, Issues and others) are sheet formulas. The app computes them itself and never writes them.

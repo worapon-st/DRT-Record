@@ -3,38 +3,57 @@
 @import "@fontsource/sarabun/600.css";
 @import "@fontsource/libre-baskerville/400.css";
 
-/* Ledger prototype tokens: Tailwind's stone palette, sharp corners, no shadows.
-   Sarabun covers Thai (Inter / Baskerville have no Thai glyphs). */
+/* Tokens: stone neutrals on a soft canvas, white rounded panels, one ink-navy accent that also
+   colours the sidebar. Sarabun covers Thai (Baskerville has no Thai glyphs: it is kept for numerals). */
 @theme {
   --font-sans: "Sarabun", -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Libre Baskerville", "Sarabun", Georgia, serif;
+  /* The one accent: blue-black ledger ink. Primary actions, the selection, the figure that matters. */
+  --color-ink: #2b4a6f;
+  --color-ink-hover: #233d5c;
+  --color-ink-press: #1c3049;
+  --color-ink-soft: #e8edf3;
+  /* the sidebar: a deeper shade of the ink */
+  --color-side: #15263d;
+  --color-side-hover: #1e3350;
+  --color-side-on: #26406a;
+  --color-canvas: #f3f3f1;
 }
 
 @layer base {
-  html { background: var(--color-stone-50); color: var(--color-stone-900); }
+  html { background: var(--color-canvas); color: var(--color-stone-900); }
   body { margin: 0; font-size: 15px; line-height: 1.7; }
-  button, input, select, textarea { font: inherit; color: inherit; border-radius: 0; }
-  :focus-visible { outline: none; box-shadow: 0 0 0 2px var(--color-stone-50), 0 0 0 4px var(--color-stone-500); }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: none; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--color-ink); }
   ::placeholder { color: var(--color-stone-400); }
   button:disabled { opacity: .4; cursor: not-allowed; }
   [hidden] { display: none !important; }
 }
 
 @layer components {
-  .field { @apply h-12 w-full border border-stone-300 bg-stone-50 px-4 text-[15px] focus:border-stone-500; }
+  .field { @apply h-11 w-full rounded-lg border border-stone-200 bg-white px-3 text-[15px] transition-colors hover:border-stone-300 focus:border-ink; }
   select.field { @apply px-3; }
-  textarea.field { @apply h-auto py-3 leading-[1.7]; resize: vertical; }
-  .label { @apply text-[13px] font-semibold leading-normal text-stone-600; }
-  .btn { @apply inline-flex cursor-pointer items-center gap-2 whitespace-nowrap px-6 py-3 text-[15px] font-semibold; }
+  textarea.field { @apply h-auto py-2.5 leading-[1.7]; resize: vertical; }
+  .label { @apply text-[13px] font-semibold leading-normal text-stone-500; }
+  .btn { @apply inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg px-5 py-2.5 text-[15px] font-semibold transition-[background-color,border-color,color,transform] active:scale-[0.98]; }
   /* use as "btn btn-p" etc. */
-  .btn-p { @apply border border-stone-500 bg-stone-500 text-stone-50 hover:border-stone-600 hover:bg-stone-600 active:bg-stone-700; }
-  .btn-s { @apply border border-stone-300 bg-transparent text-stone-500 hover:bg-stone-100 active:bg-stone-200; }
-  .btn-g { @apply border-0 bg-transparent text-stone-500 hover:bg-stone-100; }
+  .btn-p { @apply border border-ink bg-ink text-stone-50 hover:border-ink-hover hover:bg-ink-hover active:bg-ink-press; }
+  .btn-s { @apply border border-stone-200 bg-white text-stone-700 hover:border-stone-300 hover:bg-stone-50 active:bg-stone-100; }
+  .btn-g { @apply rounded-lg border-0 bg-transparent text-stone-600 hover:bg-stone-100; }
   .btn-d { @apply border border-red-600 bg-red-600 text-stone-50 hover:border-red-700 hover:bg-red-700; }
-  .chip { @apply cursor-pointer whitespace-nowrap border px-3.5 py-1.5 text-[13px] leading-normal hover:border-stone-500; }
-  .chip-on { @apply border-stone-500 bg-stone-500 font-semibold text-stone-50; }
-  .chip-off { @apply border-stone-300 bg-transparent text-stone-600; }
+  .chip { @apply cursor-pointer whitespace-nowrap rounded-full border px-3.5 py-1 text-[13px] leading-normal transition-colors hover:border-stone-400; }
+  .chip-on { @apply border-ink bg-ink font-semibold text-stone-50 hover:border-ink; }
+  .chip-off { @apply border-stone-200 bg-white text-stone-600; }
   .h-serif { @apply font-serif font-normal; }
+  /* page and section titles */
+  .h-title { @apply font-sans font-semibold tracking-[-0.01em] text-stone-900; }
+  /* a white raised panel on the canvas */
+  .panel { @apply rounded-2xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.04)]; }
+  /* a status pill (state, register badge) */
+  .pill { @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-semibold leading-[1.5]; }
+  /* icon + text in a record's meta line */
+  .meta { @apply inline-flex min-w-0 items-center gap-1.5 text-[13px] text-stone-600; }
+  .meta > svg { @apply shrink-0 text-stone-400; }
 }
 
 /* PDF report (stats.ts printReport): printed with window.print → "Save as PDF".
@@ -47,6 +66,7 @@
 }
 @media print {
   html, body { background: #fff; }
+  #print .panel { box-shadow: none; }
   #app { display: none !important; }
   #print { display: block; width: 182mm; font-size: 12px; line-height: 1.5; }
   #print * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

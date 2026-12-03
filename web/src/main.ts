@@ -1,6 +1,6 @@
 import './style.css'
 import { api, send, ApiError } from './api'
-import { S, PAGE, activeOfficers, blankDoc, blankRec, regInfo } from './state'
+import { S, PAGE, REGISTERS, activeOfficers, blankDoc, blankRec, regInfo } from './state'
 import type { Doc, Item, LogEntry, Lookup, Rec, Register, Settings, SyncStatus, YearCount } from './types'
 import { ICON, esc, fmtDateTime, svg, toast } from './ui'
 import { renderConflicts, renderDialog, renderDrawer, renderLedger, renderResults, renderSortDir, sortsFor } from './ledger'
@@ -8,20 +8,20 @@ import {
   applyLists, clearToken, draft, listAdd, listDel, listName, listStyle, newToken, renderSettings, setTestMsg, setToken,
   startLists, startSettings, tokenDraft, type ListKind,
 } from './settings'
-import { PDF_PARTS, loadStats, printReport, renderPdfDialog, renderStats } from './stats'
+import { PDF_PARTS, filterValues, loadStats, pdfBlocked, pdfStats, printReport, renderPdfDialog, renderStats } from './stats'
 
 /** API base path of a register's items. */
 const base = (reg: Register) => (reg === 'record' ? '/records' : `/docs/${reg}`)
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-  <div class="min-h-screen">
-    <header id="header" class="sticky top-0 z-10 border-b border-stone-200 bg-stone-50"></header>
-    <main id="main" class="mx-auto max-w-[1440px] px-[clamp(16px,4vw,48px)] pb-[120px] pt-12"></main>
+  <div class="min-h-screen lg:pl-[256px]">
+    <aside id="header" class="z-10 bg-side text-stone-300 lg:fixed lg:inset-y-0 lg:left-0 lg:w-[256px]"></aside>
+    <main id="main" class="mx-auto max-w-[1440px] px-[clamp(16px,3vw,40px)] pb-28 pt-10"></main>
     <div id="drawer" hidden></div>
     <div id="dialog" hidden></div>
     <div id="pdf" hidden></div>
     <div id="toast" role="status" hidden
-      class="fixed bottom-6 left-[clamp(16px,4vw,48px)] z-40 max-w-[min(420px,calc(100%-32px))] bg-stone-900 px-[18px] py-3 text-[13px] leading-normal text-stone-50"></div>
+      class="fixed bottom-6 right-6 z-40 max-w-[min(420px,calc(100%-32px))] rounded-xl bg-stone-900 px-5 py-3 text-[13px] leading-normal text-stone-50 shadow-lg"></div>
   </div>`
 // The PDF report is laid out here and is the only thing printed (style.css @media print).
 const printRoot = document.body.appendChild(document.createElement('div'))
@@ -41,29 +41,40 @@ function syncLine(): [string, string] {
   return ['#65A30D', last ? `ซิงก์ล่าสุด ${fmtDateTime(last)}` : 'ยังไม่เคยซิงก์']
 }
 
+/** The sidebar: the three registers, statistics and settings, then the sync state at the foot. */
 function renderHeader() {
-  const tabs: [typeof S.tab, string][] = [['ledger', 'ทะเบียน'], ['stats', 'สถิติ'], ['settings', 'ตั้งค่า']]
   const [dot, text] = syncLine()
   const pending = S.status?.pending ?? 0
   const busy = S.syncing || !!S.status?.running
   const err = S.status?.lastError
+  const regIcon = { record: ICON.inbox, report: ICON.report, 'extra-doc': ICON.doc } as const
+  const item = (on: boolean, act: string, v: string, icon: string, label: string) => `
+    <button type="button" data-act="${act}" data-v="${v}" ${on ? 'aria-current="page"' : ''}
+      class="relative flex h-10 w-full cursor-pointer items-center gap-3 rounded-lg border-0 px-3 text-left text-[15px] transition-colors
+      ${on ? 'bg-side-on font-semibold text-white' : 'bg-transparent text-stone-300 hover:bg-side-hover hover:text-white'}">
+      ${on ? '<span aria-hidden="true" class="absolute -left-4 top-2 h-6 w-1 rounded-r-full bg-[#9db4d3]"></span>' : ''}
+      <span class="grid w-5 place-items-center ${on ? 'text-white' : 'text-stone-400'}">${svg(icon, 18, 1.6)}</span>
+      <span class="truncate">${label}</span></button>`
+  const group = (title: string, body: string) => `
+    <div class="flex flex-col gap-1">
+      <span class="px-3 pb-1 text-[12px] font-semibold text-stone-400/80">${title}</span>${body}</div>`
   document.getElementById('header')!.innerHTML = `
-  <div class="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-12 px-[clamp(16px,4vw,48px)]">
-    <div class="flex h-[72px] items-center gap-3 text-stone-500">${svg(ICON.doc, 22, 1.6)}
-      <span class="h-serif text-[22px] leading-none tracking-[-0.01em] text-stone-900">ทะเบียนร้องเรียน</span></div>
-    <nav aria-label="เมนูหลัก" class="order-3 flex h-[52px] flex-[1_1_100%] gap-9 overflow-x-auto border-t border-stone-200 md:order-none md:h-[72px] md:flex-[1_1_auto] md:border-t-0">
-      ${tabs.map(([id, label]) => {
-        const on = S.tab === id
-        return `<button type="button" data-act="tab" data-v="${id}" ${on ? 'aria-current="page"' : ''}
-          class="-mb-px h-full cursor-pointer whitespace-nowrap border-0 border-b-2 bg-transparent p-0 text-[15px] hover:text-stone-900
-          ${on ? 'border-stone-500 font-semibold text-stone-900' : 'border-transparent text-stone-500'}">${label}</button>`
-      }).join('')}
+  <div class="flex h-full flex-col gap-6 px-4 py-6">
+    <div class="flex items-center gap-3 px-3">
+      <span class="grid h-9 w-9 place-items-center rounded-lg bg-white/10 text-white">${svg(ICON.doc, 20, 1.6)}</span>
+      <span class="leading-tight"><span class="block text-[16px] font-semibold text-white">ทะเบียนร้องเรียน</span>
+        <span class="block text-[12px] text-stone-400">ศูนย์ดำรงธรรม จ.นครปฐม</span></span>
+    </div>
+    <nav aria-label="เมนูหลัก" class="flex flex-col gap-6 max-lg:flex-row max-lg:flex-wrap max-lg:gap-x-6">
+      ${group('ทะเบียน', REGISTERS.map((r) => item(S.tab === 'ledger' && S.reg === r.id, 'navReg', r.id, regIcon[r.id], r.label)).join(''))}
+      ${group('รายงาน', item(S.tab === 'stats', 'tab', 'stats', ICON.chart, 'สถิติ'))}
+      ${group('ระบบ', item(S.tab === 'settings', 'tab', 'settings', ICON.gear, 'ตั้งค่า'))}
     </nav>
-    <div class="ml-auto flex h-[72px] items-center gap-3">
-      <span role="status" class="hidden items-center gap-2 whitespace-nowrap text-[13px] text-stone-600 md:flex" ${err ? `title="${esc(err)}"` : ''}>
-        <span aria-hidden="true" class="h-2 w-2" style="background:${dot}"></span>${esc(text)}</span>
-      <button type="button" class="btn btn-s px-4 py-2 text-[13px]" data-act="sync" ${busy ? 'disabled' : ''}
-        title="ส่งรายการที่ยังไม่ขึ้นชีต แล้วรับข้อมูลล่าสุดจากชีต">${svg(ICON.sync)}${pending ? `ซิงก์ (${pending} รอส่ง)` : 'ซิงก์'}</button>
+    <div class="mt-auto flex flex-col gap-3 rounded-xl bg-white/5 p-3">
+      <span role="status" class="flex items-center gap-2 text-[13px] leading-snug text-stone-300" ${err ? `title="${esc(err)}"` : ''}>
+        <span aria-hidden="true" class="h-2 w-2 shrink-0 rounded-full" style="background:${dot}"></span>${esc(text)}</span>
+      <button type="button" class="btn h-9 w-full border border-white/15 bg-white/5 px-3 py-0 text-[13px] text-white hover:bg-white/10" data-act="sync" ${busy ? 'disabled' : ''}
+        title="ส่งรายการที่ยังไม่ขึ้นชีต แล้วรับข้อมูลล่าสุดจากชีต">${svg(ICON.sync)}${pending ? `ซิงก์ (${pending} รอส่ง)` : 'ซิงก์ตอนนี้'}</button>
     </div>
   </div>`
 }
@@ -316,6 +327,21 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
   },
   open: (el) => openRecord((el.dataset.reg as Register) ?? 'record', el.dataset.v!),
   pickReg: (el) => switchRegister(el.dataset.v as Register),
+  navReg: async (el) => {
+    const reg = el.dataset.v as Register
+    if (S.tab !== 'ledger') {
+      if (reg !== S.reg) {
+        S.reg = reg
+        S.shown = {}
+        S.f.types = new Set()
+        if (!sortsFor().some(([k]) => k === S.f.sort)) S.f.sort = 'acceptDate'
+        S.years = await api<YearCount[]>(`${base(reg)}/years`)
+        await loadRecords()
+      }
+      show('ledger')
+    } else await switchRegister(reg)
+    renderHeader()
+  },
   newRecord: () => {
     const r: Item = S.reg === 'record' ? blankRec() : blankDoc(S.reg)
     S.drawer = { mode: 'new', reg: S.reg, rec: r, history: [], draft: { ...r }, error: '' }
@@ -446,9 +472,18 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     S.pdf.sel = new Set()
     renderPdfDialog()
   },
-  pdfPrint: () => {
-    if (!S.st.data || !S.pdf.sel.size) return
-    printRoot.innerHTML = printReport(S.pdf.sel)
+  pdfOnlyAll: (el) => {
+    delete S.pdf.off[el.dataset.v!]
+    renderPdfDialog()
+  },
+  pdfOnlyNone: (el) => {
+    S.pdf.off[el.dataset.v!] = new Set(filterValues(el.dataset.v!))
+    renderPdfDialog()
+  },
+  pdfPrint: async () => {
+    if (!S.st.data || pdfBlocked()) return
+    const [s, prev] = await pdfStats()
+    printRoot.innerHTML = printReport(S.pdf.sel, s, prev)
     S.pdf.open = false
     renderPdfDialog()
     // Let the report lay out (and fonts load) before the print dialog snapshots it.
@@ -515,6 +550,11 @@ document.addEventListener('change', async (e) => {
   if (el.dataset.on === 'from' || el.dataset.on === 'to' || el.dataset.on === 'sort') {
     S.f[el.dataset.on] = el.value
     loadRecords()
+  } else if (el.dataset.pdfOnly) {
+    const off = (S.pdf.off[el.dataset.pdfOnly] ??= new Set())
+    if (el.checked) off.delete(el.value)
+    else off.add(el.value)
+    renderPdfDialog()
   } else if (el.dataset.pdf) {
     if (el.checked) S.pdf.sel.add(el.dataset.pdf)
     else S.pdf.sel.delete(el.dataset.pdf)

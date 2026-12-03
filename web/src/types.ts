@@ -18,6 +18,7 @@ export type Rec = {
   officer: string
   remark: string
   pin: string
+  topic: string // short headline (sheet column R)
   rev: number
   updatedAt: string
   deletedAt?: string
@@ -38,6 +39,7 @@ export type Doc = {
   ref: string // RootNumber in `report`, Attach in `extra-doc`
   officer: string
   pin: string
+  topic: string // short headline (sheet column K)
   rev: number
   updatedAt: string
   deletedAt?: string

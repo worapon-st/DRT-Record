@@ -71,19 +71,19 @@ export function applyLists(): Partial<Record<ListKind, string[]>> {
 /** A drop-down picker (closed until clicked; picking re-renders the page, which closes it). */
 const drop = (label: string, face: string, panel: string) => `
   <details class="relative" data-drop>
-    <summary class="flex h-11 cursor-pointer list-none items-center gap-2 border border-stone-300 bg-stone-50 px-3 text-[13px] hover:border-stone-500 [&::-webkit-details-marker]:hidden"
+    <summary class="flex h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 text-[13px] hover:border-stone-500 [&::-webkit-details-marker]:hidden"
       aria-label="${label}">${face}<span aria-hidden="true" class="text-stone-500">▾</span></summary>
-    <div class="absolute right-0 z-20 mt-1 border border-stone-300 bg-stone-50 p-2 shadow-[0_8px_24px_rgba(28,25,23,0.12)]">${panel}</div>
+    <div class="absolute right-0 z-20 mt-1 rounded-xl border border-stone-200 bg-white p-2 shadow-[0_12px_32px_rgba(28,25,23,0.14)]">${panel}</div>
   </details>`
 
 function colourDrop(kind: ListKind, i: number, st: TypeStyle, label: string) {
   const name = SWATCHES.find(([hex]) => hex === st.color)?.[1] ?? 'สี'
   return drop(`สีของ ${label}: ${name}`,
-    `<span class="h-4 w-4" style="background:${esc(st.color)}"></span><span class="w-[86px] truncate text-left">${name}</span>`,
+    `<span class="h-4 w-4 rounded-full" style="background:${esc(st.color)}"></span><span class="w-[86px] truncate text-left">${name}</span>`,
     `<div role="group" aria-label="เลือกสีของ ${label}" class="grid w-[300px] grid-cols-2 gap-1">
       ${SWATCHES.map(([hex, n]) => `<button type="button" aria-pressed="${st.color === hex}"
-        class="flex cursor-pointer items-center gap-2 whitespace-nowrap border px-2 py-1.5 text-left text-[13px] ${st.color === hex ? 'border-stone-500 bg-stone-200' : 'border-transparent bg-transparent hover:bg-stone-100'}"
-        data-act="swatch" data-kind="${kind}" data-i="${i}" data-v="${hex}"><span class="h-4 w-4 shrink-0" style="background:${hex}"></span>${n}</button>`).join('')}
+        class="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border px-2 py-1.5 text-left text-[13px] ${st.color === hex ? 'border-stone-500 bg-stone-200' : 'border-transparent bg-transparent hover:bg-stone-100'}"
+        data-act="swatch" data-kind="${kind}" data-i="${i}" data-v="${hex}"><span class="h-4 w-4 shrink-0 rounded-full" style="background:${hex}"></span>${n}</button>`).join('')}
     </div>`)
 }
 
@@ -93,7 +93,7 @@ function iconDrop(kind: ListKind, i: number, st: TypeStyle, label: string) {
     `${typeIcon(st.icon, '#57534E', 18)}<span class="w-[72px] truncate text-left">${name}</span>`,
     `<div role="group" aria-label="เลือกไอคอนของ ${label}" class="grid w-[300px] grid-cols-2 gap-1">
       ${Object.entries(TYPE_ICONS).map(([k, [n]]) => `<button type="button" aria-pressed="${st.icon === k}"
-        class="flex cursor-pointer items-center gap-2 whitespace-nowrap border px-2 py-1.5 text-left text-[13px] ${st.icon === k ? 'border-stone-500 bg-stone-200' : 'border-transparent bg-transparent hover:bg-stone-100'}"
+        class="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border px-2 py-1.5 text-left text-[13px] ${st.icon === k ? 'border-stone-500 bg-stone-200' : 'border-transparent bg-transparent hover:bg-stone-100'}"
         data-act="icon" data-kind="${kind}" data-i="${i}" data-v="${k}">${typeIcon(k, st.color, 18)}${n}</button>`).join('')}
     </div>`)
 }
@@ -111,9 +111,9 @@ const nameInput = (kind: ListKind, i: number, e: Entry, noun: string) => `
 
 function listSection(kind: ListKind, title: string, noun: string, intro: string, rows: string) {
   return `
-    <section class="flex flex-col gap-6 border-t border-stone-200 pt-9">
+    <section class="panel flex flex-col gap-6 p-6 md:p-8">
       <div>
-        <h2 class="h-serif m-0 text-[22px] leading-[1.4]">${title}</h2>
+        <h2 class="h-title m-0 text-[20px] leading-[1.4]">${title}</h2>
         <p class="m-0 mt-2 max-w-[680px] text-stone-600">${intro}</p>
         <p class="m-0 mt-2 max-w-[680px] text-[13px] leading-[1.7] text-stone-500">รายชื่อจะเขียนลงคอลัมน์ ${kind} ในแท็บ “${esc(draft!.databaseTab)}”
           ของชีตเมื่อกด “บันทึกการตั้งค่า” ทุกเครื่องจึงเห็นรายชื่อเดียวกัน · เปลี่ยนชื่อแล้ว เรื่องเดิมยังแสดงชื่อเก่า (ไม่แก้ย้อนหลัง)</p>
@@ -130,7 +130,7 @@ function styleEditor(kind: 'Type' | 'SubType', title: string, noun: string) {
     const label = esc(e.name || `${noun}ใหม่`)
     return `
     <div class="flex flex-wrap items-start gap-3 border-b border-stone-200 py-3">
-      <div class="grid h-11 w-11 shrink-0 place-items-center border border-stone-200">${typeIcon(e.style.icon, e.style.color, 20)}</div>
+      <div class="grid h-11 w-11 shrink-0 place-items-center rounded-full" style="background:${esc(e.style.color)}1a">${typeIcon(e.style.icon, e.style.color, 20)}</div>
       ${nameInput(kind, i, e, noun)}
       ${colourDrop(kind, i, e.style, label)}
       ${iconDrop(kind, i, e.style, label)}
@@ -152,7 +152,7 @@ function officerEditor() {
     <div class="flex flex-wrap items-start gap-3 border-b border-stone-200 py-3 ${on ? '' : 'text-stone-400'}">
       <span aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-semibold ${on ? 'bg-stone-200 text-stone-600' : 'bg-stone-100 text-stone-400'}">${esc([...name][0] ?? '?')}</span>
       ${nameInput('Officer', i, e, 'เจ้าหน้าที่')}
-      <label class="flex h-11 cursor-pointer items-center gap-2 border border-stone-300 px-3 text-[13px] ${key ? '' : 'pointer-events-none opacity-50'}">
+      <label class="flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-stone-200 px-3 text-[13px] ${key ? '' : 'pointer-events-none opacity-50'}">
         <input type="checkbox" role="switch" class="h-[18px] w-[18px] accent-stone-500" data-officer="${esc(key)}" ${on ? 'checked' : ''} ${key ? '' : 'disabled'}
           aria-label="${label} ปฏิบัติงานอยู่">
         <span class="w-[92px] ${on ? 'text-lime-700' : 'text-stone-500'}">${on ? 'ปฏิบัติงาน' : 'ไม่ได้ปฏิบัติงาน'}</span>
@@ -219,7 +219,7 @@ function serviceFields() {
     <div class="flex flex-col gap-2">
       <span class="label">กุญแจบัญชีบริการ (service account)</span>
       ${email
-        ? `<p class="m-0">ใช้บัญชี <code class="break-all bg-stone-100 px-1.5 py-0.5 font-mono text-[13px]">${esc(email)}</code></p>
+        ? `<p class="m-0">ใช้บัญชี <code class="break-all rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[13px]">${esc(email)}</code></p>
            <p class="m-0 text-[13px] text-stone-500">แชร์ชีตให้อีเมลนี้เป็น “ผู้แก้ไข” (Editor) — กุญแจถูกเข้ารหัสไว้กับบัญชี Windows ของเครื่องนี้</p>`
         : `<p class="m-0 text-[13px] text-stone-500">ยังไม่ได้นำเข้า เลือกไฟล์ .json ของ service account จาก Google Cloud แล้วแชร์ชีตให้อีเมลของบัญชีนั้น</p>`}
       <label class="btn btn-s self-start">
@@ -239,14 +239,15 @@ const field = (id: string, label: string, key: keyof Settings, help = '', placeh
 export function renderSettings() {
   const d = draft!
   document.getElementById('main')!.innerHTML = `
-  <section aria-label="ตั้งค่า" class="flex max-w-[880px] flex-col gap-[60px]">
+  <section aria-label="ตั้งค่า" class="flex max-w-[920px] flex-col gap-6">
     <div>
-      <h1 class="h-serif m-0 text-[clamp(30px,4vw,40px)] leading-[1.2] tracking-[-0.02em]">ตั้งค่า</h1>
-      <p class="m-0 mt-3 max-w-[680px] text-[17px] leading-[1.8] text-stone-600">ค่าเหล่านี้บันทึกในเครื่องนี้เท่านั้น ทุกเครื่องที่ต้องการใช้ข้อมูลชุดเดียวกันต้องใช้ที่อยู่ชีตเดียวกัน</p>
+      <p class="m-0 text-[13px] font-semibold text-stone-500">ระบบ</p>
+      <h1 class="h-title m-0 text-[30px] leading-[1.25]">ตั้งค่า</h1>
+      <p class="m-0 mt-1 max-w-[680px] text-[15px] leading-[1.7] text-stone-600">ค่าเหล่านี้บันทึกในเครื่องนี้เท่านั้น ทุกเครื่องที่ต้องการใช้ข้อมูลชุดเดียวกันต้องใช้ที่อยู่ชีตเดียวกัน</p>
     </div>
 
-    <section class="flex flex-col gap-6 border-t border-stone-200 pt-9">
-      <h2 class="h-serif m-0 text-[22px] leading-[1.4]">Google Sheet</h2>
+    <section class="panel flex flex-col gap-6 p-6 md:p-8">
+      <h2 class="h-title m-0 text-[20px] leading-[1.4]">Google Sheet</h2>
       <fieldset class="m-0 flex flex-col gap-3 border-0 p-0">
         <legend class="label mb-2 p-0">วิธีเชื่อมต่อ</legend>
         ${([['script', 'เว็บแอป Apps Script (ที่อยู่ URL)', 'ติดตั้งสคริปต์ในชีตครั้งเดียว ไม่ต้องใช้ Google Cloud'],
@@ -282,7 +283,7 @@ export function renderSettings() {
           ${testMsg ? `<span aria-hidden="true" class="h-2 w-2 ${testMsg.ok ? 'bg-lime-600' : 'bg-red-600'}"></span>${esc(testMsg.text)}` : ''}
         </span>
       </div>
-      <div class="max-w-[680px] border border-stone-200 bg-stone-100 p-6">
+      <div class="max-w-[680px] rounded-xl bg-ink-soft/60 p-5">
         <p class="m-0 mb-3 text-[15px] leading-[1.7] text-stone-600">ซิงก์อัตโนมัติ: ทุกครั้งที่เพิ่ม แก้ไข หรือลบ โปรแกรมจะส่งขึ้นชีตทันที
           และรับข้อมูลของเครื่องอื่นตามรอบที่ตั้งไว้ ถ้าออฟไลน์จะลองส่งใหม่ทุก 30 วินาที ปุ่ม “ซิงก์” ด้านบนทำทั้งส่งและรับในครั้งเดียว</p>
         <p class="m-0 text-[15px] leading-[1.7] text-stone-600">เขียนได้ทีละเครื่อง: ตอนส่งข้อมูล โปรแกรมจะล็อกชีตสั้น ๆ เขียน แล้วปลดล็อก
@@ -295,7 +296,8 @@ export function renderSettings() {
 
     ${officerEditor()}
 
-    <div class="flex flex-wrap gap-3 border-t border-stone-200 pt-9">
+    <div class="panel sticky bottom-4 flex flex-wrap items-center justify-between gap-3 p-4">
+      <span class="text-[13px] text-stone-500">ค่าเชื่อมต่อและรายชื่อจะบันทึกเมื่อกดปุ่มนี้</span>
       <button type="button" class="btn btn-p" data-act="saveSettings">บันทึกการตั้งค่า</button>
     </div>
   </section>`
