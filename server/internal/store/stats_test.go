@@ -67,6 +67,20 @@ func TestComputeStats(t *testing.T) {
 		t.Errorf("ranged stats = %+v", ranged)
 	}
 
+	// Only: count just the ticked values, in the year bars too; "" matches an empty field.
+	only, _ := ComputeStats(ctx, db, StatsQuery{Year: "2026", Only: map[string][]string{"type": {"ที่ดิน"}, "state": {StateClosed, StateWaiting}}})
+	if only.Total != 1 || only.Closed != 1 || len(only.Years) != 2 || only.Years[0].Total != 1 {
+		t.Errorf("only stats = %+v", only)
+	}
+	blank, _ := ComputeStats(ctx, db, StatsQuery{Year: "2026", Only: map[string][]string{"channel": {""}, "type": {}}})
+	if blank.Total != 0 {
+		t.Errorf("an empty value list must match nothing, got %d", blank.Total)
+	}
+	noCh, _ := ComputeStats(ctx, db, StatsQuery{Year: "2026", Only: map[string][]string{"channel": {""}}})
+	if noCh.Total != 3 {
+		t.Errorf(`channel "" should match the unset channels, got %d`, noCh.Total)
+	}
+
 	// An officer switched off in Settings leaves the officer stats too.
 	s, _ := GetSettings(ctx, db)
 	s.InactiveOfficers = []string{"ก"}

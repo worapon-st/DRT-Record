@@ -100,6 +100,9 @@ var migrations = []string{
 	 );
 	 CREATE INDEX idx_docs_register ON docs(register, accept_date);
 	 ALTER TABLE outbox ADD COLUMN register TEXT NOT NULL DEFAULT 'record';`,
+	// 4: a short Topic headline on records (sheet column R) and letters (column K).
+	`ALTER TABLE records ADD COLUMN topic TEXT;
+	 ALTER TABLE docs ADD COLUMN topic TEXT;`,
 }
 
 // Open opens (and migrates) the SQLite database at path.

@@ -19,7 +19,7 @@ const (
 
 func IsDocRegister(r string) bool { return r == RegReport || r == RegExtraDoc }
 
-// Doc mirrors the `report` and `extra-doc` tabs, columns A–J. Column H is RootNumber in
+// Doc mirrors the `report` and `extra-doc` tabs, columns A–J plus Topic in K. Column H is RootNumber in
 // `report` and Attach in `extra-doc`; both are stored as Ref.
 type Doc struct {
 	KeyID       string `json:"keyId"`
@@ -33,6 +33,7 @@ type Doc struct {
 	Ref         string `json:"ref"`
 	Officer     string `json:"officer"`
 	Pin         string `json:"pin"`
+	Topic       string `json:"topic"` // short headline (column K)
 	Rev         int64  `json:"rev"`
 	UpdatedAt   string `json:"updatedAt"`
 	DeletedAt   string `json:"deletedAt,omitempty"`
@@ -42,20 +43,21 @@ var docSortColumns = map[string]string{
 	"id":         "id",
 	"acceptDate": "accept_date",
 	"bookDate":   "book_date",
+	"topic":      "topic",
 	"sender":     "sender",
 	"bookNumber": "book_number",
 	"officer":    "officer",
 }
 
 const docCols = `key_id, register, id, accept_date, book_date, sender, book_number, description, ref, officer, pin,
-  rev, updated_at, deleted_at`
+  topic, rev, updated_at, deleted_at`
 
 func scanDoc(s scanner) (Doc, error) {
 	var d Doc
-	var acc, book, sender, num, desc, ref, off, pin, upd, del sql.NullString
-	err := s.Scan(&d.KeyID, &d.Register, &d.ID, &acc, &book, &sender, &num, &desc, &ref, &off, &pin, &d.Rev, &upd, &del)
+	var acc, book, sender, num, desc, ref, off, pin, topic, upd, del sql.NullString
+	err := s.Scan(&d.KeyID, &d.Register, &d.ID, &acc, &book, &sender, &num, &desc, &ref, &off, &pin, &topic, &d.Rev, &upd, &del)
 	d.AcceptDate, d.BookDate, d.Sender, d.BookNumber, d.Description = acc.String, book.String, sender.String, num.String, desc.String
-	d.Ref, d.Officer, d.Pin, d.UpdatedAt, d.DeletedAt = ref.String, off.String, pin.String, upd.String, del.String
+	d.Ref, d.Officer, d.Pin, d.Topic, d.UpdatedAt, d.DeletedAt = ref.String, off.String, pin.String, topic.String, upd.String, del.String
 	return d, err
 }
 
@@ -80,7 +82,7 @@ func ListDocs(ctx context.Context, db *sql.DB, register string, q ListQuery) ([]
 	if s := strings.TrimSpace(q.Search); s != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s) + "%"
 		var ors []string
-		for _, c := range []string{"id", "sender", "book_number", "description", "ref", "officer"} {
+		for _, c := range []string{"id", "topic", "sender", "book_number", "description", "ref", "officer"} {
 			ors = append(ors, c+` LIKE ? ESCAPE '\'`)
 			args = append(args, like)
 		}
@@ -135,7 +137,7 @@ func GetDoc(ctx context.Context, db *sql.DB, keyID string) (Doc, error) {
 }
 
 func (d *Doc) normalize() error {
-	for _, f := range []*string{&d.AcceptDate, &d.BookDate, &d.Sender, &d.BookNumber, &d.Description, &d.Ref, &d.Officer, &d.Pin} {
+	for _, f := range []*string{&d.AcceptDate, &d.BookDate, &d.Sender, &d.BookNumber, &d.Description, &d.Ref, &d.Officer, &d.Pin, &d.Topic} {
 		*f = strings.TrimSpace(*f)
 	}
 	switch {
@@ -160,9 +162,9 @@ func CreateDoc(ctx context.Context, db *sql.DB, register string, d Doc, a Actor)
 	d.KeyID, d.Register, d.ID, d.Rev, d.DeletedAt = uuid.NewString(), register, "", 0, ""
 	d.UpdatedAt = now()
 	err := inTx(ctx, db, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, "INSERT INTO docs ("+docCols+") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)",
+		if _, err := tx.ExecContext(ctx, "INSERT INTO docs ("+docCols+") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)",
 			d.KeyID, d.Register, d.ID, d.AcceptDate, d.BookDate, d.Sender, d.BookNumber, d.Description, d.Ref,
-			d.Officer, d.Pin, d.Rev, d.UpdatedAt); err != nil {
+			d.Officer, d.Pin, d.Topic, d.Rev, d.UpdatedAt); err != nil {
 			return err
 		}
 		return logAndQueue(ctx, tx, register, d.KeyID, d, "create", 0, a, d.UpdatedAt)
@@ -195,8 +197,8 @@ func UpdateDoc(ctx context.Context, db *sql.DB, keyID string, d Doc, a Actor) (D
 		d.KeyID, d.Register, d.ID, d.Rev, d.DeletedAt = cur.KeyID, cur.Register, cur.ID, cur.Rev+1, ""
 		d.UpdatedAt = now()
 		if _, err := tx.ExecContext(ctx, `UPDATE docs SET accept_date = ?, book_date = ?, sender = ?, book_number = ?,
-			description = ?, ref = ?, officer = ?, pin = ?, rev = ?, updated_at = ? WHERE key_id = ?`,
-			d.AcceptDate, d.BookDate, d.Sender, d.BookNumber, d.Description, d.Ref, d.Officer, d.Pin,
+			description = ?, ref = ?, officer = ?, pin = ?, topic = ?, rev = ?, updated_at = ? WHERE key_id = ?`,
+			d.AcceptDate, d.BookDate, d.Sender, d.BookNumber, d.Description, d.Ref, d.Officer, d.Pin, d.Topic,
 			d.Rev, d.UpdatedAt, keyID); err != nil {
 			return err
 		}

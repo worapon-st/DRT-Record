@@ -221,6 +221,10 @@ func ensureLayout(ctx context.Context, c sheets.Client, st store.Settings) ([]ta
 	}
 	var fix []sheets.Range
 	for _, l := range ls {
+		if str(cell(l.names, l.reg.lastCol)) == "" {
+			tc := sheets.ColName(l.reg.lastCol)
+			fix = append(fix, sheets.Range{A1: rng(l.tab, fmt.Sprintf("%s%d:%s%d", tc, l.header, tc, l.header)), Values: [][]any{{"Topic"}}})
+		}
 		rc := l.reg.colRev
 		if str(cell(l.names, rc)) == "" || str(cell(l.names, rc+1)) == "" || str(cell(l.names, rc+2)) == "" {
 			fix = append(fix, sheets.Range{

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // States the statistics split out (the sheet's Closed / InProgress / Waiting columns).
@@ -124,9 +125,39 @@ func lookupValues(ctx context.Context, db *sql.DB) (map[string][]string, map[str
 }
 
 // StatsQuery picks the records counted: one year, or a date range (either end may be
-// open), optionally one district.
+// open), optionally one district. Only narrows further: for each field named (a key of
+// OnlyColumns), a record counts only if its value is in the list ("" = not filled in).
 type StatsQuery struct {
 	Year, District, From, To string
+	Only                     map[string][]string
+}
+
+// OnlyColumns are the drop-down fields a report can be narrowed to.
+var OnlyColumns = map[string]string{
+	"type": "type", "subType": "sub_type", "district": "district",
+	"channel": "channel", "state": "state", "officer": "officer",
+}
+
+// onlyCond is the SQL for sq.Only, in a fixed column order so queries are stable.
+func (sq StatsQuery) onlyCond() (string, []any) {
+	var cond string
+	var args []any
+	for _, k := range []string{"type", "subType", "district", "channel", "state", "officer"} {
+		vals, ok := sq.Only[k]
+		if !ok {
+			continue
+		}
+		if len(vals) == 0 {
+			cond += " AND 0"
+			continue
+		}
+		ph := strings.TrimSuffix(strings.Repeat("?,", len(vals)), ",")
+		cond += " AND COALESCE(" + OnlyColumns[k] + ", '') IN (" + ph + ")"
+		for _, v := range vals {
+			args = append(args, v)
+		}
+	}
+	return cond, args
 }
 
 func ComputeStats(ctx context.Context, db *sql.DB, sq StatsQuery) (Stats, error) {
@@ -150,6 +181,9 @@ func ComputeStats(ctx context.Context, db *sql.DB, sq StatsQuery) (Stats, error)
 		distCond = " AND district = ?"
 		args = append(args, district)
 	}
+	only, onlyArgs := sq.onlyCond()
+	distCond += only
+	args = append(args, onlyArgs...)
 	ranged := sq.From != "" || sq.To != ""
 	if sq.From != "" {
 		distCond += " AND accept_date >= ?"
@@ -191,6 +225,8 @@ func ComputeStats(ctx context.Context, db *sql.DB, sq StatsQuery) (Stats, error)
 			q += " AND district = ?"
 			qargs = append(qargs, district)
 		}
+		q += only
+		qargs = append(qargs, onlyArgs...)
 	}
 	rows, err = db.QueryContext(ctx, q, qargs...)
 	if err != nil {

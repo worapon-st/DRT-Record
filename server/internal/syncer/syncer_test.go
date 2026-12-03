@@ -21,7 +21,7 @@ const rt = "record" // record tab
 func template() *sheets.Fake {
 	f := sheets.NewFake()
 	hdr := []string{"KeyID", "ID", "Key", "AcceptDate", "ReceiveDate", "Channel", "Reporter", "Adress", "Contact",
-		"Description", "District", "Type", "SubType", "State", "Officer", "Remark", "Pin"}
+		"Description", "District", "Type", "SubType", "State", "Officer", "Remark", "Pin", "Topic"}
 	f.Set(rt, 0, 0, "ทะเบียนคุมเรื่องร้องเรียนร้องทุกข์")
 	for i, h := range hdr {
 		f.Set(rt, headerRow-1, i, h)
@@ -147,7 +147,7 @@ func TestPushCreateAllocatesIDAndKeepsTextLiteral(t *testing.T) {
 	mustSync(t, s)
 
 	rec := store.Record{AcceptDate: "2026-11-15", Reporter: "ผู้ร้องทดสอบ", Description: "=SUM(A1) แจ้งเหตุ",
-		Contact: "0812345678", District: "เมืองนครปฐม", State: "รอรับเรื่อง"}
+		Contact: "0812345678", District: "เมืองนครปฐม", State: "รอรับเรื่อง", Topic: "กลิ่นโรงงาน"}
 	created, err := store.CreateRecord(ctx, db, rec, officer)
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func TestPushCreateAllocatesIDAndKeepsTextLiteral(t *testing.T) {
 	}
 	row := len(f.Tabs[rt]) - 1
 	// Dates go in as the sheet writes them: DD-MM-YYYY text.
-	checks := map[int]any{0: created.KeyID, 1: "0100/2569", 3: "15-11-2026", 8: "0812345678", 9: "=SUM(A1) แจ้งเหตุ", colRev: 0.0}
+	checks := map[int]any{0: created.KeyID, 1: "0100/2569", 3: "15-11-2026", 8: "0812345678", 9: "=SUM(A1) แจ้งเหตุ", 17: "กลิ่นโรงงาน", colRev: 0.0}
 	for col, want := range checks {
 		if got := f.Get(rt, row, col); got != want {
 			t.Errorf("sheet col %s = %#v, want %#v", sheets.ColName(col), got, want)

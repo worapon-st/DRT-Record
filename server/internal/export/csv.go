@@ -61,12 +61,12 @@ func write(w io.Writer, header []string, rows [][]string) error {
 
 // Records writes complaint records with the sheet's columns, in Thai.
 func Records(w io.Writer, recs []store.Record) error {
-	header := []string{"เลขที่", "วันที่รับเรื่อง", "วันที่ลงรับ", "ช่องทาง", "ผู้ร้อง", "ที่อยู่", "ติดต่อ", "รายละเอียดเรื่อง",
+	header := []string{"เลขที่", "วันที่รับเรื่อง", "วันที่ลงรับ", "ช่องทาง", "ผู้ร้อง", "ที่อยู่", "ติดต่อ", "หัวข้อ", "รายละเอียดเรื่อง",
 		"อำเภอ", "ประเภท", "ประเภทย่อย", "สถานะ", "เจ้าหน้าที่ผู้รับผิดชอบ", "หมายเหตุ", "ปักหมุด"}
 	rows := make([][]string, len(recs))
 	for i, r := range recs {
 		rows[i] = []string{r.ID, beDate(r.AcceptDate), beDate(r.ReceiveDate), r.Channel, r.Reporter, r.Address, r.Contact,
-			r.Description, r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin}
+			r.Topic, r.Description, r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin}
 	}
 	return write(w, header, rows)
 }
@@ -77,10 +77,10 @@ func Docs(w io.Writer, register string, docs []store.Doc) error {
 	if register == store.RegReport {
 		ref = "เลขที่เรื่องเดิม"
 	}
-	header := []string{"เลขที่", "วันที่รับหนังสือ", "ลงวันที่", "จาก", "เลขที่หนังสือ", "เรื่อง", ref, "เจ้าหน้าที่", "ปักหมุด"}
+	header := []string{"เลขที่", "วันที่รับหนังสือ", "ลงวันที่", "จาก", "เลขที่หนังสือ", "หัวข้อ", "เรื่อง", ref, "เจ้าหน้าที่", "ปักหมุด"}
 	rows := make([][]string, len(docs))
 	for i, d := range docs {
-		rows[i] = []string{d.ID, beDate(d.AcceptDate), beDate(d.BookDate), d.Sender, d.BookNumber, d.Description, d.Ref, d.Officer, d.Pin}
+		rows[i] = []string{d.ID, beDate(d.AcceptDate), beDate(d.BookDate), d.Sender, d.BookNumber, d.Topic, d.Description, d.Ref, d.Officer, d.Pin}
 	}
 	return write(w, header, rows)
 }
