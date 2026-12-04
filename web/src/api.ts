@@ -20,6 +20,7 @@ function getBackend(): Promise<Backend> {
 const CODE_MSG: Record<string, string> = {
   not_configured: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อชีต — ตั้งค่าเว็บแอป Apps Script หรือบัญชีบริการในหน้าตั้งค่าก่อน',
   script_setup: 'เว็บแอป Apps Script ยังติดตั้งไม่ครบ — ใส่ DRT_TOKEN ใน Script properties และเพิ่มบริการ Google Sheets API',
+  script_old: 'เว็บแอป Apps Script เป็นรุ่นเก่า — วางโค้ด appscript/Code.gs ชุดใหม่แทนของเดิม แล้ว Deploy → Manage deployments → แก้ไข → Version: New version',
   bad_token: 'เว็บแอปไม่รับรหัสเชื่อมต่อ — รหัสในโปรแกรมต้องตรงกับค่า DRT_TOKEN ใน Script properties ทุกตัวอักษร วางรหัสเดียวกันแล้วกด “บันทึกรหัส” อีกครั้ง',
   sheet_locked: 'มีเครื่องอื่นกำลังส่งข้อมูลอยู่ ลองใหม่ในอีกสักครู่',
   key_column: 'คอลัมน์ KeyID (A) ในชีตไม่ถูกเติมโดยสูตร — มีค่าพิมพ์ไว้ในคอลัมน์ A ใต้หัวตารางจนสูตรขึ้น #REF! ลบค่านั้นออกแล้วซิงก์ใหม่ (หยุดซิงก์ไว้ก่อนเพื่อไม่ให้ข้อมูลในเครื่องหาย)',

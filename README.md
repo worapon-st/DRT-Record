@@ -63,7 +63,7 @@ Keys and codes are encrypted with Windows DPAPI and only work for the Windows ac
 
 ```
 ┌──────────────── Tauri window (Rust shell, src-tauri/) ────────────────┐
-│  Frontend: TypeScript + Tailwind (web/)                               │
+│  Frontend: TypeScript + plain CSS (web/)                              │
 │     Ledger · Statistics · Settings · PDF print                        │
 │                 │ HTTP 127.0.0.1:<random port>, X-DRT-Token header    │
 │  Go sidecar (server/)                                                 │

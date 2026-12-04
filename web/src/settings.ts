@@ -1,10 +1,12 @@
+// Settings: the sheet connection (this device), and the Type, SubType and Officer lists
+// (names go to the sheet's `database` tab; colours, icons and switched-off officers stay on this device).
 import { S, lookup } from './state'
 import type { Settings, TypeStyle } from './types'
-import { ICON, SWATCHES, TYPE_ICONS, esc, styleFor, svg, typeIcon } from './ui'
+import { SWATCHES, TYPE_ICONS, esc, fmtDateTime, glyph, icon, nf, styleFor } from './ui'
 
 /** Unsaved edits on the settings page; null when not on it. */
 export let draft: Settings | null = null
-export let testMsg: { ok: boolean; text: string } | null = null
+export let testMsg: { ok: boolean; text: string; busy?: boolean } | null = null
 
 // ---- editable lists: types, sub-types, officers ---------------------------------------
 
@@ -12,16 +14,27 @@ export type ListKind = 'Type' | 'SubType' | 'Officer'
 /** One row of a list editor: `from` is the name it had when the page opened ('' = new). */
 type Entry = { from: string; name: string; style: TypeStyle }
 export let lists: Record<ListKind, Entry[]> = { Type: [], SubType: [], Officer: [] }
+/** The search text of each list editor. */
+const search: Partial<Record<ListKind, string>> = {}
 
 const KINDS: ListKind[] = ['Type', 'SubType', 'Officer']
-const styleMap = (kind: ListKind, s: Settings) => (kind === 'SubType' ? s.subTypeStyles : s.typeStyles)
+const KIND: Record<ListKind, { title: string; noun: string; field: 'type' | 'subType' | 'officer'; intro: string }> = {
+  Type: { title: 'ประเภทเรื่อง', noun: 'ประเภท', field: 'type', intro: 'ชื่อ สี และไอคอนของแต่ละประเภท สีและไอคอนใช้ในทะเบียนและสถิติ ตั้งแยกแต่ละเครื่อง' },
+  SubType: { title: 'ประเภทย่อย', noun: 'ประเภทย่อย', field: 'subType', intro: 'ชื่อ สี และไอคอนของแต่ละประเภทย่อย ตั้งแยกแต่ละเครื่องเหมือนประเภท' },
+  Officer: { title: 'เจ้าหน้าที่', noun: 'เจ้าหน้าที่', field: 'officer',
+    intro: 'ปิด “ปฏิบัติงาน” ของคนที่ไม่ได้ทำงานแล้ว ชื่อจะไม่ขึ้นให้เลือกและไม่แสดงในสถิติเจ้าหน้าที่ของเครื่องนี้ (มีผลทันที) เรื่องเดิมที่ลงชื่อไว้ยังแสดงชื่อเดิมและยังนับรวมในยอดทั้งหมด' },
+}
+const CFG_KEYS = ['connection', 'scriptUrl', 'sheetUrl', 'recordTab', 'reportTab', 'extraDocTab', 'databaseTab', 'logTab', 'pullMinutes', 'pullOnStart'] as const
+const styleMap = (kind: ListKind, s: Settings) => (kind === 'SubType' ? s.subTypeStyles ?? {} : s.typeStyles ?? {})
 
 /** The list as the sheet has it; types used by records but missing from it are added. */
 function startList(kind: ListKind): Entry[] {
   const names = [...lookup(kind)]
   if (kind !== 'Officer') {
-    const used = kind === 'Type' ? S.records.map((r) => r.type) : S.records.map((r) => r.subType)
-    for (const n of used) if (n && !names.includes(n)) names.push(n)
+    for (const r of S.items.record ?? []) {
+      const n = kind === 'Type' ? r.type : r.subType
+      if (n && !names.includes(n)) names.push(n)
+    }
   }
   return names.map((n) => ({ from: n, name: n, style: { ...styleFor(n, kind === 'Officer' ? {} : styleMap(kind, draft!)) } }))
 }
@@ -33,11 +46,22 @@ export function startLists() {
 export function listAdd(kind: ListKind) {
   const n = lists[kind].length
   lists[kind].push({ from: '', name: '', style: { ...styleFor(`${kind}${n}`, {}) } })
+  search[kind] = ''
 }
 export const listDel = (kind: ListKind, i: number) => lists[kind].splice(i, 1)
-export const listName = (kind: ListKind, i: number, v: string) => (lists[kind][i].name = v)
 export const listStyle = (kind: ListKind, i: number, st: Partial<TypeStyle>) =>
   (lists[kind][i].style = { ...lists[kind][i].style, ...st })
+export const setSearch = (kind: ListKind, q: string) => (search[kind] = q)
+
+/** Names used more than once in a list. */
+export function dupes(kind: ListKind) {
+  const seen = new Set<string>(), dup = new Set<string>()
+  for (const e of lists[kind]) {
+    const n = e.name.trim()
+    if (n) (seen.has(n) ? dup : seen).add(n)
+  }
+  return dup
+}
 
 /** Folds the editors into draft (renamed types keep their colour and icon, a renamed
  *  officer stays switched off) and returns the lists whose names changed, to send to
@@ -68,108 +92,28 @@ export function applyLists(): Partial<Record<ListKind, string[]>> {
   return changed
 }
 
-/** A drop-down picker (closed until clicked; picking re-renders the page, which closes it). */
-const drop = (label: string, face: string, panel: string) => `
-  <details class="relative" data-drop>
-    <summary class="flex h-11 cursor-pointer list-none items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 text-[13px] hover:border-stone-500 [&::-webkit-details-marker]:hidden"
-      aria-label="${label}">${face}<span aria-hidden="true" class="text-stone-500">▾</span></summary>
-    <div class="absolute right-0 z-20 mt-1 rounded-xl border border-stone-200 bg-white p-2 shadow-[0_12px_32px_rgba(28,25,23,0.14)]">${panel}</div>
-  </details>`
-
-function colourDrop(kind: ListKind, i: number, st: TypeStyle, label: string) {
-  const name = SWATCHES.find(([hex]) => hex === st.color)?.[1] ?? 'สี'
-  return drop(`สีของ ${label}: ${name}`,
-    `<span class="h-4 w-4 rounded-full" style="background:${esc(st.color)}"></span><span class="w-[86px] truncate text-left">${name}</span>`,
-    `<div role="group" aria-label="เลือกสีของ ${label}" class="grid w-[300px] grid-cols-2 gap-1">
-      ${SWATCHES.map(([hex, n]) => `<button type="button" aria-pressed="${st.color === hex}"
-        class="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border px-2 py-1.5 text-left text-[13px] ${st.color === hex ? 'border-stone-500 bg-stone-200' : 'border-transparent bg-transparent hover:bg-stone-100'}"
-        data-act="swatch" data-kind="${kind}" data-i="${i}" data-v="${hex}"><span class="h-4 w-4 shrink-0 rounded-full" style="background:${hex}"></span>${n}</button>`).join('')}
-    </div>`)
-}
-
-function iconDrop(kind: ListKind, i: number, st: TypeStyle, label: string) {
-  const name = TYPE_ICONS[st.icon]?.[0] ?? 'ไอคอน'
-  return drop(`ไอคอนของ ${label}: ${name}`,
-    `${typeIcon(st.icon, '#57534E', 18)}<span class="w-[72px] truncate text-left">${name}</span>`,
-    `<div role="group" aria-label="เลือกไอคอนของ ${label}" class="grid w-[300px] grid-cols-2 gap-1">
-      ${Object.entries(TYPE_ICONS).map(([k, [n]]) => `<button type="button" aria-pressed="${st.icon === k}"
-        class="flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg border px-2 py-1.5 text-left text-[13px] ${st.icon === k ? 'border-stone-500 bg-stone-200' : 'border-transparent bg-transparent hover:bg-stone-100'}"
-        data-act="icon" data-kind="${kind}" data-i="${i}" data-v="${k}">${typeIcon(k, st.color, 18)}${n}</button>`).join('')}
-    </div>`)
-}
-
-const delBtn = (kind: ListKind, i: number, label: string) => `
-  <button type="button" class="btn-g grid h-11 w-11 shrink-0 cursor-pointer place-items-center text-red-600" aria-label="ลบ ${label} ออกจากรายชื่อ"
-    title="ลบออกจากรายชื่อ" data-act="listDel" data-kind="${kind}" data-i="${i}">${svg(ICON.close, 16)}</button>`
-
-const nameInput = (kind: ListKind, i: number, e: Entry, noun: string) => `
-  <div class="flex min-w-[160px] flex-[1_1_200px] flex-col gap-1">
-    <input id="list-${kind}-${i}" type="text" class="field h-11" value="${esc(e.name)}" data-list="${kind}" data-i="${i}"
-      placeholder="ชื่อ${noun}" aria-label="ชื่อ${noun}">
-    ${e.from && e.from !== e.name.trim() ? `<span class="text-[12px] text-stone-500">เดิม: ${esc(e.from)}</span>` : ''}
-  </div>`
-
-function listSection(kind: ListKind, title: string, noun: string, intro: string, rows: string) {
-  return `
-    <section class="panel flex flex-col gap-6 p-6 md:p-8">
-      <div>
-        <h2 class="h-title m-0 text-[20px] leading-[1.4]">${title}</h2>
-        <p class="m-0 mt-2 max-w-[680px] text-stone-600">${intro}</p>
-        <p class="m-0 mt-2 max-w-[680px] text-[13px] leading-[1.7] text-stone-500">รายชื่อจะเขียนลงคอลัมน์ ${kind} ในแท็บ “${esc(draft!.databaseTab)}”
-          ของชีตเมื่อกด “บันทึกการตั้งค่า” ทุกเครื่องจึงเห็นรายชื่อเดียวกัน · เปลี่ยนชื่อแล้ว เรื่องเดิมยังแสดงชื่อเก่า (ไม่แก้ย้อนหลัง)</p>
-      </div>
-      <div class="border-t border-stone-200">
-        ${rows || `<p class="py-6 text-stone-500">ยังไม่มี${noun} — ซิงก์กับชีต หรือเพิ่มเองได้เลย</p>`}
-      </div>
-      <button type="button" class="btn btn-s self-start" data-act="listAdd" data-kind="${kind}">${svg(ICON.plus, 16, 2)}เพิ่ม${noun}</button>
-    </section>`
-}
-
-function styleEditor(kind: 'Type' | 'SubType', title: string, noun: string) {
-  const rows = lists[kind].map((e, i) => {
-    const label = esc(e.name || `${noun}ใหม่`)
-    return `
-    <div class="flex flex-wrap items-start gap-3 border-b border-stone-200 py-3">
-      <div class="grid h-11 w-11 shrink-0 place-items-center rounded-full" style="background:${esc(e.style.color)}1a">${typeIcon(e.style.icon, e.style.color, 20)}</div>
-      ${nameInput(kind, i, e, noun)}
-      ${colourDrop(kind, i, e.style, label)}
-      ${iconDrop(kind, i, e.style, label)}
-      ${delBtn(kind, i, label)}
-    </div>`
-  }).join('')
-  return listSection(kind, title, noun, `ตั้งชื่อ สี และไอคอนของ${noun}แต่ละรายการ สีและไอคอนตั้งแยกแต่ละเครื่อง`, rows)
-}
-
-function officerEditor() {
-  const off = new Set(draft!.inactiveOfficers)
-  const hidden = new Set(S.lookups.filter((l) => l.kind === 'Officer' && l.hidden).map((l) => l.value))
-  const rows = lists.Officer.map((e, i) => {
-    const name = e.name.trim()
-    const key = e.from || name
-    const on = !off.has(key)
-    const label = esc(name || 'เจ้าหน้าที่ใหม่')
-    return `
-    <div class="flex flex-wrap items-start gap-3 border-b border-stone-200 py-3 ${on ? '' : 'text-stone-400'}">
-      <span aria-hidden="true" class="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-semibold ${on ? 'bg-stone-200 text-stone-600' : 'bg-stone-100 text-stone-400'}">${esc([...name][0] ?? '?')}</span>
-      ${nameInput('Officer', i, e, 'เจ้าหน้าที่')}
-      <label class="flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-stone-200 px-3 text-[13px] ${key ? '' : 'pointer-events-none opacity-50'}">
-        <input type="checkbox" role="switch" class="h-[18px] w-[18px] accent-stone-500" data-officer="${esc(key)}" ${on ? 'checked' : ''} ${key ? '' : 'disabled'}
-          aria-label="${label} ปฏิบัติงานอยู่">
-        <span class="w-[92px] ${on ? 'text-lime-700' : 'text-stone-500'}">${on ? 'ปฏิบัติงาน' : 'ไม่ได้ปฏิบัติงาน'}</span>
-      </label>
-      ${hidden.has(e.from) ? `<span class="flex h-11 items-center text-[13px] text-stone-500" title="ทำเครื่องหมายใน OfficerHidden ของชีต">ซ่อนจากสถิติ (ในชีต)</span>` : ''}
-      ${delBtn('Officer', i, label)}
-    </div>`
-  }).join('')
-  return listSection('Officer', 'เจ้าหน้าที่', 'เจ้าหน้าที่',
-    `เพิ่ม แก้ชื่อ หรือลบเจ้าหน้าที่ได้ที่นี่ ปิด “ปฏิบัติงาน” ของคนที่ไม่ได้ทำงานแล้ว ชื่อนั้นจะไม่ขึ้นให้เลือกและไม่แสดงในสถิติของเครื่องนี้
-     (มีผลทันที ตั้งแยกแต่ละเครื่อง) เรื่องเดิมที่ลงชื่อไว้ยังแสดงชื่อเหมือนเดิมและยังนับรวมในยอดทั้งหมด`, rows)
+/** How many things differ from what is saved: settings, added, renamed, restyled and removed names. */
+export function changes() {
+  if (!draft || !S.settings) return 0
+  let n = CFG_KEYS.filter((k) => draft![k] !== S.settings![k]).length
+  for (const kind of KINDS) {
+    const rows = lists[kind]
+    n += lookup(kind).filter((x) => !rows.some((e) => e.from === x)).length
+    for (const e of rows) {
+      const name = e.name.trim()
+      if (!e.from) { if (name) n++; continue }
+      const st = kind !== 'Officer' && styleFor(e.from, styleMap(kind, S.settings))
+      if (name !== e.from || (st && (st.color !== e.style.color || st.icon !== e.style.icon))) n++
+    }
+  }
+  return n
 }
 
 export function startSettings() {
   draft = structuredClone(S.settings!)
   draft.inactiveOfficers ??= []
   draft.subTypeStyles ??= {}
+  draft.typeStyles ??= {}
   testMsg = null
   token = ''
   startLists()
@@ -179,6 +123,10 @@ export function setTestMsg(m: typeof testMsg) {
   testMsg = m
 }
 
+/** The "copy to a new sheet" step: per-ledger limit, armed (asked to confirm), busy, result. */
+export const copy: { limit: string; armed: boolean; busy: boolean; msg: { ok: boolean; text: string } | null } =
+  { limit: '50', armed: false, busy: false, msg: null }
+
 /** A token generated on this page and not saved yet (shown so it can be copied to the script). */
 let token = ''
 export const tokenDraft = () => token
@@ -186,119 +134,208 @@ export function newToken() {
   const b = crypto.getRandomValues(new Uint8Array(24))
   token = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
-
 export const clearToken = () => (token = '')
 export const setToken = (v: string) => (token = v.trim())
 
-function scriptFields() {
-  const saved = S.status?.hasToken
-  return `
-    ${field('script-url', 'ที่อยู่เว็บแอป (Web app URL)', 'scriptUrl',
-      'ได้จาก Apps Script → Deploy → Web app ลงท้ายด้วย /exec', 'https://script.google.com/macros/s/…/exec')}
-    <div class="flex flex-col gap-2">
-      <label for="script-token" class="label">รหัสเชื่อมต่อ (DRT_TOKEN)</label>
-      <div class="flex flex-wrap items-center gap-3">
-        <input id="script-token" type="text" class="field min-w-0 flex-[1_1_320px] font-mono text-[13px]" spellcheck="false" autocomplete="off"
-          value="${esc(token)}" data-token placeholder="${saved ? 'บันทึกไว้แล้ว — วางรหัสใหม่เพื่อเปลี่ยน' : 'วางรหัสที่ตั้งใน Script properties หรือกดสร้างรหัส'}">
-        <button type="button" class="btn btn-s px-4 py-2 text-[13px]" data-act="genToken">สร้างรหัสใหม่</button>
-        <button type="button" class="btn btn-s px-4 py-2 text-[13px]" data-act="copyToken" ${token ? '' : 'disabled'}>คัดลอก</button>
-        <button type="button" class="btn btn-p px-4 py-2 text-[13px]" data-act="saveToken" ${token ? '' : 'disabled'}>บันทึกรหัส</button>
-      </div>
-      <span class="text-[13px] leading-normal text-stone-500">${saved ? 'บันทึกรหัสไว้แล้ว (เข้ารหัสกับบัญชี Windows ของเครื่องนี้) · ' : ''}
-        เครื่องแรก: สร้างรหัส แล้วนำไปใส่ใน Apps Script → Project Settings → Script properties ชื่อ <code>DRT_TOKEN</code>
-        · เครื่องถัดไป: วางรหัสเดียวกัน</span>
-    </div>
-    <p class="m-0 max-w-[680px] text-[13px] leading-[1.7] text-stone-500">ไฟล์สคริปต์อยู่ที่ <code>appscript/Code.gs</code> ในโปรแกรม
-      ขั้นตอนติดตั้งอยู่ใน <code>appscript/README.md</code> ทุกเครื่องใช้ที่อยู่เว็บแอปและรหัสเดียวกัน</p>`
+// ---- rendering -------------------------------------------------------------------------
+
+const drop = (aria: string, face: string, panel: string) => `
+  <details class="drop" data-drop><summary aria-label="${aria}">${face}${icon('down', 'chev')}</summary>
+    <div class="drop-panel" role="group" aria-label="${aria}">${panel}</div></details>`
+
+const colourDrop = (kind: ListKind, i: number, e: Entry, label: string) => drop(`สีของ ${label}`,
+  `<span class="sw-dot" style="background:${esc(e.style.color)}"></span><span class="face">${SWATCHES.find(([h]) => h === e.style.color)?.[1] ?? 'สี'}</span>`,
+  SWATCHES.map(([hex, n]) => `<button type="button" aria-pressed="${e.style.color === hex}" data-act="swatch" data-kind="${kind}" data-i="${i}" data-v="${hex}"><span class="sw-dot" style="background:${hex}"></span>${n}</button>`).join(''))
+
+const iconDrop = (kind: ListKind, i: number, e: Entry, label: string) => drop(`ไอคอนของ ${label}`,
+  `${glyph(e.style.icon, '#4b5565', 16)}<span class="face">${(TYPE_ICONS[e.style.icon] ?? ['ไอคอน'])[0]}</span>`,
+  Object.entries(TYPE_ICONS).map(([k, [n]]) => `<button type="button" aria-pressed="${e.style.icon === k}" data-act="icon" data-kind="${kind}" data-i="${i}" data-v="${k}">${glyph(k, e.style.color, 18)}${n}</button>`).join(''))
+
+function nameCell(kind: ListKind, i: number, e: Entry, dup: Set<string>) {
+  const name = e.name.trim(), noun = KIND[kind].noun, bad = !!name && dup.has(name)
+  return `<div class="nm"><input class="field ${bad ? 'invalid' : ''}" id="ln-${kind}-${i}" data-list="${kind}" data-i="${i}" value="${esc(e.name)}" placeholder="ชื่อ${noun}" aria-label="ชื่อ${noun}" autocomplete="off">
+    <span class="dupmsg" ${bad ? '' : 'hidden'}>ชื่อซ้ำกับรายการอื่น</span>
+    <span class="was" ${e.from && e.from !== name ? '' : 'hidden'}>เดิม: ${esc(e.from)}</span></div>`
+}
+const usedCell = (e: Entry, use: Map<string, number>) =>
+  e.from ? `<span class="used" title="เรื่องที่ใช้ชื่อนี้">${nf(use.get(e.from) ?? 0)} เรื่อง</span>` : '<span class="used new">ใหม่</span>'
+const delCell = (kind: ListKind, i: number, label: string) =>
+  `<button type="button" class="btn btn-g btn-icon del" data-act="listDel" data-kind="${kind}" data-i="${i}" aria-label="ลบ ${label} ออกจากรายชื่อ" title="ลบออกจากรายชื่อ">${icon('x')}</button>`
+export const initial = (n: string) => [...n.replace(/^(นางสาว|นาง|นาย|ว่าที่ร้อยตรี|ดร\.)\s*/, '')][0] ?? '?'
+
+function styleRow(kind: ListKind, i: number, e: Entry, use: Map<string, number>, dup: Set<string>) {
+  const label = esc(e.name.trim() || `${KIND[kind].noun}ใหม่`)
+  return `<div class="lrow" role="listitem" style="--c:${esc(e.style.color)}">
+    <span class="chipico" aria-hidden="true">${glyph(e.style.icon, e.style.color, 20)}</span>
+    ${nameCell(kind, i, e, dup)}${colourDrop(kind, i, e, label)}${iconDrop(kind, i, e, label)}${usedCell(e, use)}${delCell(kind, i, label)}</div>`
 }
 
-function serviceFields() {
-  const email = S.clientEmail
-  return `
-    ${field('sheet-url', 'ที่อยู่ชีต', 'sheetUrl', 'ทุกคนที่ใช้ที่อยู่นี้จะอ่านและเขียนข้อมูลชุดเดียวกัน', 'https://docs.google.com/spreadsheets/d/…')}
-    <div class="flex flex-col gap-2">
-      <span class="label">กุญแจบัญชีบริการ (service account)</span>
-      ${email
-        ? `<p class="m-0">ใช้บัญชี <code class="break-all rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[13px]">${esc(email)}</code></p>
-           <p class="m-0 text-[13px] text-stone-500">แชร์ชีตให้อีเมลนี้เป็น “ผู้แก้ไข” (Editor) — กุญแจถูกเข้ารหัสไว้กับบัญชี Windows ของเครื่องนี้</p>`
-        : `<p class="m-0 text-[13px] text-stone-500">ยังไม่ได้นำเข้า เลือกไฟล์ .json ของ service account จาก Google Cloud แล้วแชร์ชีตให้อีเมลของบัญชีนั้น</p>`}
-      <label class="btn btn-s self-start">
-        ${email ? 'เปลี่ยนไฟล์กุญแจ' : 'เลือกไฟล์กุญแจ (.json)'}
-        <input type="file" accept=".json,application/json" class="sr-only" data-file="key">
-      </label>
-    </div>`
+function officerRow(i: number, e: Entry, use: Map<string, number>, dup: Set<string>, hidden: Set<string>) {
+  const name = e.name.trim(), key = e.from || name, on = !draft!.inactiveOfficers.includes(key), label = esc(name || 'เจ้าหน้าที่ใหม่')
+  return `<div class="lrow o ${on ? '' : 'off'}" role="listitem">
+    <span class="ini" aria-hidden="true" id="ini-${i}">${esc(initial(name))}</span>
+    ${nameCell('Officer', i, e, dup)}
+    ${hidden.has(e.from) ? '<span class="tag" title="ทำเครื่องหมายในคอลัมน์ OfficerHidden ของชีต">ซ่อนจากสถิติ (ตั้งในชีต)</span>' : '<span></span>'}
+    <label class="sw"><input type="checkbox" role="switch" data-officer="${esc(key)}" ${on ? 'checked' : ''} ${key ? '' : 'disabled'} aria-label="${label} ปฏิบัติงานอยู่">
+      <span class="sw-l">${on ? 'ปฏิบัติงาน' : 'ไม่ได้ปฏิบัติงาน'}</span></label>
+    ${usedCell(e, use)}${delCell('Officer', i, label)}</div>`
 }
 
-const field = (id: string, label: string, key: keyof Settings, help = '', placeholder = '') => `
-  <div class="flex flex-col gap-2">
-    <label for="${id}" class="label">${label}</label>
-    <input id="${id}" type="text" class="field" value="${esc(draft![key])}" data-set="${key}" placeholder="${esc(placeholder)}">
-    ${help ? `<span class="text-[13px] leading-normal text-stone-500">${help}</span>` : ''}
-  </div>`
+function listCard(kind: ListKind, j: number) {
+  const k = KIND[kind], rows = lists[kind], dup = dupes(kind), q = (search[kind] ?? '').trim()
+  const use = new Map<string, number>()
+  for (const r of S.items.record ?? []) if (r[k.field]) use.set(r[k.field], (use.get(r[k.field]) ?? 0) + 1)
+  const hidden = new Set(S.lookups.filter((l) => l.kind === 'Officer' && l.hidden).map((l) => l.value))
+  const shown = rows.map((e, i) => [e, i] as const).filter(([e]) => !q || e.name.includes(q) || e.from.includes(q))
+  return `<section class="scard" id="set-${kind}" style="--j:${j}" aria-labelledby="h-${kind}">
+    <div class="scard-h"><div><h2 id="h-${kind}">${k.title}<span class="cnt">${nf(rows.filter((e) => e.name.trim()).length)}</span></h2><p>${k.intro}</p></div>
+      ${rows.length > 10 ? `<label class="search lsearch">${icon('search')}<input class="field" type="search" id="lq-${kind}" data-lq="${kind}" value="${esc(search[kind] ?? '')}" placeholder="ค้นหา${k.noun}" aria-label="ค้นหา${k.noun}"></label>` : ''}</div>
+    <div class="lst" role="list">${shown.map(([e, i]) => (kind === 'Officer' ? officerRow(i, e, use, dup, hidden) : styleRow(kind, i, e, use, dup))).join('')
+      || `<p class="l-empty">${q ? `ไม่พบ${k.noun}ที่ตรงกับ “${esc(q)}”` : `ยังไม่มี${k.noun} ซิงก์กับชีต หรือเพิ่มเองได้เลย`}</p>`}</div>
+    <div class="lfoot"><button type="button" class="btn btn-s" data-act="listAdd" data-kind="${kind}">${icon('plus')}เพิ่ม${k.noun}</button>
+      <p class="hint">เขียนลงคอลัมน์ ${kind} ในแท็บ “${esc(draft!.databaseTab)}” เมื่อกดบันทึก ทุกเครื่องจึงเห็นรายชื่อเดียวกัน · เปลี่ยนชื่อแล้ว เรื่องเดิมยังแสดงชื่อเก่า (ไม่แก้ย้อนหลัง)</p></div>
+  </section>`
+}
 
-export function renderSettings() {
-  const d = draft!
-  document.getElementById('main')!.innerHTML = `
-  <section aria-label="ตั้งค่า" class="flex max-w-[920px] flex-col gap-6">
-    <div>
-      <p class="m-0 text-[13px] font-semibold text-stone-500">ระบบ</p>
-      <h1 class="h-title m-0 text-[30px] leading-[1.25]">ตั้งค่า</h1>
-      <p class="m-0 mt-1 max-w-[680px] text-[15px] leading-[1.7] text-stone-600">ค่าเหล่านี้บันทึกในเครื่องนี้เท่านั้น ทุกเครื่องที่ต้องการใช้ข้อมูลชุดเดียวกันต้องใช้ที่อยู่ชีตเดียวกัน</p>
+const field = (id: string, label: string, key: keyof Settings, hint = '', ph = '') => `<div><label class="label" for="${id}">${label}</label>
+  <input class="field" id="${id}" data-set="${key}" value="${esc(draft![key])}" placeholder="${esc(ph)}" spellcheck="false" autocomplete="off">${hint ? `<div class="hint">${hint}</div>` : ''}</div>`
+
+function connState() {
+  const st = S.status
+  if (!st?.configured) return '<span class="dot" style="background:var(--st-wait)"></span>ยังเชื่อมต่อไม่ได้'
+  if (st.lastError) return '<span class="dot" style="background:var(--danger)"></span>ซิงก์ไม่สำเร็จ'
+  if (st.pending) return `<span class="dot" style="background:var(--st-prog)"></span>รอส่งขึ้นชีต <span class="num">${nf(st.pending)}</span> รายการ`
+  const last = [st.lastSync, st.lastPull].filter(Boolean).sort().pop()
+  return `<span class="dot" style="background:var(--st-done)"></span>${last ? `ซิงก์ล่าสุด ${esc(fmtDateTime(last))}` : 'ยังไม่เคยซิงก์'}`
+}
+
+function connCard() {
+  const d = draft!, script = d.connection === 'script', saved = S.status?.hasToken, email = S.clientEmail
+  const opts = [['script', 'เว็บแอป Apps Script', 'ติดตั้งสคริปต์ในชีตครั้งเดียว ไม่ต้องใช้ Google Cloud'],
+    ['service', 'บัญชีบริการ (service account)', 'ใช้ไฟล์กุญแจ .json จาก Google Cloud']]
+  const t = testMsg
+  return `<section class="scard" id="set-conn" style="--j:0" aria-labelledby="h-conn">
+    <div class="scard-h"><div><h2 id="h-conn">Google Sheet</h2><p>ชีตเป็นทั้งที่ซิงก์และที่สำรองข้อมูล ทุกเครื่องที่ใช้ชีตเดียวกันจะเห็นข้อมูลชุดเดียวกัน ค่าการเชื่อมต่อบันทึกในเครื่องนี้เท่านั้น</p></div>
+      <span class="conn-state" role="status">${connState()}</span></div>
+    <fieldset class="set-fs"><legend class="label">วิธีเชื่อมต่อ</legend><div class="conn-opts">
+      ${opts.map(([v, l, h]) => `<label class="conn-opt"><input type="radio" name="connection" value="${v}" data-set="connection" ${d.connection === v ? 'checked' : ''}><span><b>${l}</b><small>${h}</small></span></label>`).join('')}
+    </div></fieldset>
+    <div class="set-wide">${script ? `
+      ${field('set-script', 'ที่อยู่เว็บแอป (Web app URL)', 'scriptUrl', 'ได้จาก Apps Script → Deploy → Web app ลงท้ายด้วย /exec', 'https://script.google.com/macros/s/…/exec')}
+      <div><label class="label" for="set-token">รหัสเชื่อมต่อ (DRT_TOKEN)</label>
+        <div class="tok"><input class="field" id="set-token" data-token value="${esc(token)}" spellcheck="false" autocomplete="off"
+            placeholder="${saved ? 'บันทึกไว้แล้ว วางรหัสใหม่เพื่อเปลี่ยน' : 'วางรหัสจาก Script properties หรือกดสร้างรหัสใหม่'}">
+          <button type="button" class="btn btn-s" data-act="genToken">สร้างรหัสใหม่</button>
+          <button type="button" class="btn btn-s" data-act="copyToken" ${token ? '' : 'disabled'}>คัดลอก</button>
+          <button type="button" class="btn btn-p" data-act="saveToken" ${token ? '' : 'disabled'}>บันทึกรหัส</button></div>
+        <div class="hint">${saved ? 'บันทึกรหัสไว้แล้ว เข้ารหัสกับบัญชี Windows ของเครื่องนี้ · ' : ''}เครื่องแรก: สร้างรหัส แล้วใส่ใน Apps Script → Project Settings → Script properties ชื่อ <code>DRT_TOKEN</code> · เครื่องถัดไป: วางรหัสเดียวกัน · ขั้นตอนติดตั้งอยู่ใน <code>appscript/README.md</code></div></div>`
+    : `
+      ${field('set-sheet', 'ที่อยู่ชีต', 'sheetUrl', 'คัดลอกจากแถบที่อยู่ของ Google Sheets', 'https://docs.google.com/spreadsheets/d/…')}
+      <div><span class="label">กุญแจบัญชีบริการ</span>
+        ${email
+          ? `<p class="key-mail">ใช้บัญชี <code>${esc(email)}</code></p><div class="hint" style="margin:0 0 8px">แชร์ชีตให้อีเมลนี้เป็น “ผู้แก้ไข” (Editor) กุญแจถูกเข้ารหัสไว้กับบัญชี Windows ของเครื่องนี้</div>`
+          : '<div class="hint" style="margin:0 0 8px">ยังไม่ได้นำเข้า เลือกไฟล์ .json ของ service account จาก Google Cloud แล้วแชร์ชีตให้อีเมลของบัญชีนั้น</div>'}
+        <label class="btn btn-s">${email ? 'เปลี่ยนไฟล์กุญแจ' : 'เลือกไฟล์กุญแจ (.json)'}<input type="file" accept=".json,application/json" class="sr-only" data-file="key"></label></div>`}
     </div>
-
-    <section class="panel flex flex-col gap-6 p-6 md:p-8">
-      <h2 class="h-title m-0 text-[20px] leading-[1.4]">Google Sheet</h2>
-      <fieldset class="m-0 flex flex-col gap-3 border-0 p-0">
-        <legend class="label mb-2 p-0">วิธีเชื่อมต่อ</legend>
-        ${([['script', 'เว็บแอป Apps Script (ที่อยู่ URL)', 'ติดตั้งสคริปต์ในชีตครั้งเดียว ไม่ต้องใช้ Google Cloud'],
-            ['service', 'บัญชีบริการ (service account)', 'ใช้ไฟล์กุญแจ .json จาก Google Cloud']] as const).map(([v, l, help]) => `
-        <label class="flex cursor-pointer items-start gap-3">
-          <input type="radio" name="connection" value="${v}" class="mt-1 h-[18px] w-[18px] accent-stone-500" data-set="connection" ${d.connection === v ? 'checked' : ''}>
-          <span><span class="block">${l}</span><span class="block text-[13px] text-stone-500">${help}</span></span>
-        </label>`).join('')}
-      </fieldset>
-      ${d.connection === 'script' ? scriptFields() : serviceFields()}
-      <div class="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))]">
-        ${field('tab-rec', 'แท็บทะเบียนเรื่องร้องเรียน', 'recordTab')}
-        ${field('tab-report', 'แท็บหนังสือรายงานผล', 'reportTab', 'เว้นว่างถ้าไม่ซิงก์')}
-        ${field('tab-extra', 'แท็บหนังสือเข้าอื่น', 'extraDocTab', 'เว้นว่างถ้าไม่ซิงก์')}
-        ${field('tab-db', 'แท็บรายการตัวเลือก', 'databaseTab')}
-        ${field('tab-log', 'แท็บประวัติการแก้ไข', 'logTab', 'สร้างให้อัตโนมัติถ้ายังไม่มี')}
-        <div class="flex flex-col gap-2">
-          <label for="pull-every" class="label">รับข้อมูลใหม่จากชีต</label>
-          <select id="pull-every" class="field" data-set="pullMinutes">
-            ${[[1, 'ทุก 1 นาที (แนะนำ)'], [5, 'ทุก 5 นาที'], [15, 'ทุก 15 นาที'], [60, 'ทุกชั่วโมง'], [0, 'เฉพาะเมื่อกดซิงก์']]
-              .map(([v, l]) => `<option value="${v}" ${d.pullMinutes === v ? 'selected' : ''}>${l}</option>`).join('')}
-          </select>
-        </div>
-      </div>
-      <label class="flex cursor-pointer items-center gap-2.5">
-        <input type="checkbox" class="h-[18px] w-[18px] accent-stone-500" data-set="pullOnStart" ${d.pullOnStart ? 'checked' : ''}>
-        ซิงก์กับชีตเมื่อเปิดโปรแกรม
-      </label>
-
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <button type="button" class="btn btn-s" data-act="testSheet">ทดสอบการเชื่อมต่อ</button>
-        <span role="status" class="flex items-center gap-2 text-[13px] text-stone-600">
-          ${testMsg ? `<span aria-hidden="true" class="h-2 w-2 ${testMsg.ok ? 'bg-lime-600' : 'bg-red-600'}"></span>${esc(testMsg.text)}` : ''}
-        </span>
-      </div>
-      <div class="max-w-[680px] rounded-xl bg-ink-soft/60 p-5">
-        <p class="m-0 mb-3 text-[15px] leading-[1.7] text-stone-600">ซิงก์อัตโนมัติ: ทุกครั้งที่เพิ่ม แก้ไข หรือลบ โปรแกรมจะส่งขึ้นชีตทันที
-          และรับข้อมูลของเครื่องอื่นตามรอบที่ตั้งไว้ ถ้าออฟไลน์จะลองส่งใหม่ทุก 30 วินาที ปุ่ม “ซิงก์” ด้านบนทำทั้งส่งและรับในครั้งเดียว</p>
-        <p class="m-0 text-[15px] leading-[1.7] text-stone-600">เขียนได้ทีละเครื่อง: ตอนส่งข้อมูล โปรแกรมจะล็อกชีตสั้น ๆ เขียน แล้วปลดล็อก
-          ถ้าระหว่างนั้นมีคนแก้เรื่องเดียวกันไปก่อน การแก้ไขของเครื่องนี้จะไม่เขียนทับ แต่จะขึ้นให้เลือกว่าจะใช้ฉบับไหน</p>
-      </div>
-    </section>
-
-    ${styleEditor('Type', 'ประเภทเรื่อง', 'ประเภท')}
-    ${styleEditor('SubType', 'ประเภทย่อย', 'ประเภทย่อย')}
-
-    ${officerEditor()}
-
-    <div class="panel sticky bottom-4 flex flex-wrap items-center justify-between gap-3 p-4">
-      <span class="text-[13px] text-stone-500">ค่าเชื่อมต่อและรายชื่อจะบันทึกเมื่อกดปุ่มนี้</span>
-      <button type="button" class="btn btn-p" data-act="saveSettings">บันทึกการตั้งค่า</button>
+    <div class="set-sub"><h3>แท็บในชีต</h3><div class="set-fields">
+      ${field('tab-rec', 'ทะเบียนเรื่องร้องเรียน', 'recordTab')}
+      ${field('tab-report', 'หนังสือรายงานผล', 'reportTab', 'เว้นว่างถ้าไม่ซิงก์')}
+      ${field('tab-extra', 'หนังสือเข้าอื่น', 'extraDocTab', 'เว้นว่างถ้าไม่ซิงก์')}
+      ${field('tab-db', 'รายการตัวเลือก', 'databaseTab')}
+      ${field('tab-log', 'ประวัติการลบ', 'logTab', 'สร้างให้อัตโนมัติถ้ายังไม่มี')}
+      <div><label class="label" for="pull-every">รับข้อมูลใหม่จากชีต</label>
+        <select class="field" id="pull-every" data-set="pullMinutes">${([[1, 'ทุก 1 นาที (แนะนำ)'], [5, 'ทุก 5 นาที'], [15, 'ทุก 15 นาที'], [60, 'ทุกชั่วโมง'], [0, 'เฉพาะเมื่อกดซิงก์']] as const)
+          .map(([v, l]) => `<option value="${v}" ${d.pullMinutes === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    </div></div>
+    <label class="sw"><input type="checkbox" role="switch" data-set="pullOnStart" ${d.pullOnStart ? 'checked' : ''}>ซิงก์กับชีตเมื่อเปิดโปรแกรม</label>
+    <div class="test-line"><button type="button" class="btn btn-s" data-act="testSheet" ${t?.busy ? 'disabled' : ''}>${icon('sync')}${t?.busy ? 'กำลังทดสอบ…' : 'ทดสอบการเชื่อมต่อ'}</button>
+      <span class="test-msg" role="status">${t && !t.busy ? `<span class="dot" style="background:var(${t.ok ? '--st-done' : '--danger'})"></span>${esc(t.text)}` : ''}</span></div>
+    ${copyBlock()}
+    <div class="note">
+      <p><b>ซิงก์อัตโนมัติ</b> ทุกครั้งที่เพิ่ม แก้ไข หรือลบ โปรแกรมจะส่งขึ้นชีตทันที และรับข้อมูลของเครื่องอื่นตามรอบที่ตั้งไว้ ถ้าออฟไลน์จะลองส่งใหม่ทุก 30 วินาที ปุ่ม “ซิงก์” ที่เมนูด้านซ้ายทำทั้งส่งและรับในครั้งเดียว</p>
+      <p><b>เขียนได้ทีละเครื่อง</b> ตอนส่งข้อมูล โปรแกรมจะล็อกชีตสั้น ๆ เขียน แล้วปลดล็อก ถ้ามีคนแก้เรื่องเดียวกันไปก่อน การแก้ไขของเครื่องนี้จะไม่เขียนทับ แต่จะขึ้นให้เลือกว่าจะใช้ฉบับไหน</p>
     </div>
   </section>`
+}
+
+const copyOK = () => copy.limit === '' || /^[1-9]\d*$/.test(copy.limit)
+
+function copyBlock() {
+  const c = copy
+  return `<div class="set-sub" id="set-copy"><h3>ย้ายข้อมูลไปชีตใหม่</h3>
+    <p class="hint" style="margin:0 0 8px">ใช้ครั้งเดียวเมื่อเปลี่ยนไปใช้ชีตใหม่ที่ยังว่าง โปรแกรมจะเขียนรายการล่าสุดของแต่ละทะเบียนจากเครื่องนี้ลงแท็บที่ยังไม่มีข้อมูล โดยคงเลขที่เดิมไว้ แท็บที่มีข้อมูลแล้วจะข้ามไป</p>
+    <div class="test-line"><label class="label" for="copy-limit" style="margin:0">จำนวนต่อทะเบียน</label>
+      <input class="field" id="copy-limit" data-copy-limit inputmode="numeric" style="width:96px" value="${esc(c.limit)}" placeholder="ทั้งหมด">
+      <button type="button" class="btn ${c.armed ? 'btn-p' : 'btn-s'}" data-act="copySheet" ${c.busy || !copyOK() ? 'disabled' : ''}>${icon('sync')}${c.busy ? 'กำลังย้าย…' : c.armed ? 'ยืนยัน ย้ายข้อมูล' : 'ย้ายข้อมูลไปชีตนี้'}</button>
+      <span class="test-msg" role="status">${c.msg ? `<span class="dot" style="background:var(${c.msg.ok ? '--st-done' : '--danger'})"></span>${esc(c.msg.text)}` : ''}</span></div>
+    ${c.armed ? `<div class="hint" style="color:var(--danger)">รายการที่ไม่ได้ย้าย${c.limit ? ` (เก่ากว่า ${nf(Number(c.limit))} รายการล่าสุดของแต่ละทะเบียน)` : ''} จะหายจากเครื่องนี้หลังซิงก์ แต่ยังอยู่ในชีตเดิม · สำรองไฟล์ drt.db ไว้ก่อนถ้าไม่แน่ใจ · กดปุ่มอีกครั้งเพื่อยืนยัน</div>` : ''}
+  </div>`
+}
+
+/** The limit typed: re-arm and enable the button without redrawing (keeps focus). */
+export function onCopyLimit(v: string) {
+  copy.limit = v.trim()
+  copy.armed = false
+  const b = document.querySelector<HTMLButtonElement>('[data-act="copySheet"]')
+  if (b) b.disabled = copy.busy || !copyOK()
+}
+
+const saveBar = (n: number) => `<div class="savebar ${n ? 'dirty' : ''}" id="savebar">
+  <span class="msg" role="status">${n ? `<span class="dot" style="background:var(--st-prog)"></span>แก้ไขแล้ว <b class="num">${nf(n)}</b> รายการ ยังไม่ได้บันทึก` : 'ค่าการเชื่อมต่อและรายชื่อจะบันทึกเมื่อกดปุ่มนี้'}</span>
+  <span class="acts"><button type="button" class="btn btn-g" data-act="discardSettings" ${n ? '' : 'disabled'}>ยกเลิกการแก้ไข</button>
+    <button type="button" class="btn btn-p" data-act="saveSettings" ${n ? '' : 'disabled'}>บันทึกการตั้งค่า</button></span></div>`
+
+/** Redraws only the save bar (keeps the cursor in the field being typed in). */
+export function refreshBar() {
+  const b = document.getElementById('savebar')
+  if (b) b.outerHTML = saveBar(changes())
+}
+
+/** A list name typed: mark duplicates and the old name without redrawing the page. */
+export function onListInput(el: HTMLInputElement) {
+  const kind = el.dataset.list as ListKind, i = Number(el.dataset.i)
+  const e = lists[kind][i]
+  e.name = el.value
+  const name = e.name.trim()
+  const row = el.closest('.lrow')!
+  ;(row.querySelector('.was') as HTMLElement).hidden = !(e.from && e.from !== name)
+  if (kind === 'Officer') document.getElementById(`ini-${i}`)!.textContent = initial(name)
+  const dup = dupes(kind)
+  for (const inp of document.querySelectorAll<HTMLInputElement>(`[data-list="${kind}"]`)) {
+    const bad = !!inp.value.trim() && dup.has(inp.value.trim())
+    inp.classList.toggle('invalid', bad)
+    ;(inp.parentElement!.querySelector('.dupmsg') as HTMLElement).hidden = !bad
+  }
+  refreshBar()
+}
+
+// the cards rise in when the page opens, not on every redraw
+let entering = false
+export function enterSettings() {
+  entering = true
+  setTimeout(() => {
+    entering = false
+    document.getElementById('settings')?.classList.remove('enter')
+  }, 900)
+}
+
+export function renderSettings() {
+  const a = document.activeElement as HTMLInputElement | null
+  const view = document.getElementById('view')!
+  const focus = a && view.contains(a) && a.id ? { id: a.id, s: a.selectionStart, e: a.selectionEnd } : null
+  const toc: [string, string, string][] = [['set-conn', 'Google Sheet', ''], ...KINDS.map((k): [string, string, string] => [`set-${k}`, KIND[k].title, nf(lists[k].filter((e) => e.name.trim()).length)])]
+  view.innerHTML = `<div id="settings" class="settings ${entering ? 'enter' : ''}" style="display:contents">
+    <header class="page-head"><div><h1>ตั้งค่า</h1>
+      <p class="sub">การเชื่อมต่อ สี และไอคอนบันทึกในเครื่องนี้ รายชื่อประเภทและเจ้าหน้าที่เขียนลงชีต ทุกเครื่องจึงเห็นรายชื่อเดียวกัน</p></div></header>
+    <div class="set-grid">
+      <nav class="set-toc" aria-label="หัวข้อการตั้งค่า">${toc.map(([id, l, n]) => `<a href="#${id}" data-toc>${l}<span class="n">${n}</span></a>`).join('')}</nav>
+      <div class="set-body">${connCard()}${listCard('Type', 1)}${listCard('SubType', 2)}${listCard('Officer', 3)}${saveBar(changes())}</div>
+    </div></div>`
+  if (focus) {
+    const el = document.getElementById(focus.id) as HTMLInputElement | null
+    if (el) {
+      el.focus({ preventScroll: true })
+      try { if (focus.s != null) el.setSelectionRange(focus.s, focus.e) } catch { /* not a text field */ }
+    }
+  }
 }

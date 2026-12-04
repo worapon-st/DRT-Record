@@ -1,72 +1,96 @@
-import type { Doc, Item, LogEntry, Lookup, Rec, Register, Settings, Stats, SyncStatus, YearCount } from './types'
+import type { Doc, Item, LogEntry, Lookup, Rec, Register, Settings, Stats, SyncStatus } from './types'
+import { today } from './ui'
 
-export type Drawer = {
+/** The detail panel beside the ledger: one item read, edited or created. */
+export type Panel = {
   mode: 'view' | 'edit' | 'new'
   reg: Register
   rec: Item // as loaded (its rev is what an edit is based on)
   history: LogEntry[]
   draft: Item
-  error: string
+  errors: Record<string, string> // per field, plus `_` for the save error
 }
 
 export type Dialog = {
-  kind: 'create' | 'update' | 'delete'
   officer: string
   reason: string
   error: string
   saving: boolean
 }
 
-export const PAGE = 60 // cards per year before "show more"
+export const PAGE = 200 // rows shown before "show more"
 
 /** The three registers in the sheet, as named in its title rows. */
-export const REGISTERS: { id: Register; label: string; noun: string }[] = [
-  { id: 'record', label: 'เรื่องร้องเรียน', noun: 'เรื่อง' },
-  { id: 'report', label: 'หนังสือรายงานผล', noun: 'หนังสือ' },
-  { id: 'extra-doc', label: 'หนังสือเข้าอื่น', noun: 'หนังสือ' },
+export const REGISTERS: { id: Register; label: string; noun: string; add: string; ph: string; icon: string }[] = [
+  { id: 'record', label: 'เรื่องร้องเรียน', noun: 'เรื่อง', add: 'เพิ่มเรื่อง', ph: 'ค้นหาเลขที่ หัวข้อ หรือผู้ร้อง', icon: 'inbox' },
+  { id: 'report', label: 'หนังสือรายงานผล', noun: 'หนังสือ', add: 'ลงรับหนังสือ', ph: 'ค้นหาเลขที่ หัวข้อ ผู้ส่ง หรือเลขที่หนังสือ', icon: 'file-check' },
+  { id: 'extra-doc', label: 'หนังสือเข้าอื่น', noun: 'หนังสือ', add: 'ลงรับหนังสือ', ph: 'ค้นหาเลขที่ หัวข้อ ผู้ส่ง หรือเลขที่หนังสือ', icon: 'file' },
 ]
 export const regInfo = (r: Register) => REGISTERS.find((x) => x.id === r)!
 
+const thisYear = String(new Date().getFullYear())
+
 export const S = {
-  tab: 'ledger' as 'ledger' | 'stats' | 'settings',
+  view: 'ledger' as 'ledger' | 'stats' | 'settings',
   reg: 'record' as Register,
-  records: [] as Rec[],
-  docs: [] as Doc[],
-  years: [] as YearCount[], // of the register shown
-  recordYears: [] as YearCount[], // of the complaint register, for the statistics year chips
+  // Every live item of each register, loaded once and filtered here (null = not loaded yet).
+  items: { record: null, report: null, 'extra-doc': null } as { record: Rec[] | null; report: Doc[] | null; 'extra-doc': Doc[] | null },
   lookups: [] as Lookup[],
   settings: null as Settings | null,
   clientEmail: '',
   status: null as SyncStatus | null,
   f: {
-    year: String(new Date().getFullYear()), // ARCHITECTURE.md: current year by default; '' = all years
+    year: thisYear, // '' = all years
+    pickYear: thisYear, // the year in the picker, kept while "all years" is on
     q: '',
+    st: '', // state (complaints)
+    type: '', // type (complaints) or sender (letters)
     from: '',
     to: '',
     sort: 'acceptDate',
     desc: true,
-    types: new Set<string>(),
   },
-  shown: {} as Record<string, number>,
-  drawer: null as Drawer | null,
+  limit: PAGE,
+  sel: '' as string, // keyId of the row open in the panel
+  panel: null as Panel | null,
   dialog: null as Dialog | null,
   syncing: false,
+  sideOff: localStorage.getItem('drt.sideOff') === '1',
   st: {
-    year: String(new Date().getFullYear()),
+    year: thisYear,
     district: '',
     from: '', // YYYY-MM-DD; a range replaces the year
     to: '',
     bars: 'month' as 'month' | 'year',
     data: null as Stats | null,
     prev: null as Stats | null, // the year before, for the dashed trend lines
+    page: 'overview' as 'overview' | 'map',
+    mapType: null as string | null, // the type the map shows; null = every type
+    mapLevel: 'sub' as 'sub' | 'district', // per ตำบล, or summed per อำเภอ
   },
-  // The PDF export dialog: open, and the report parts ticked (stats.ts PDF_PARTS ids).
-  // off: per drop-down field (stats.ts PDF_FILTERS keys), the values left unticked: records with them aren't counted.
-  pdf: { open: false, sel: new Set<string>(['kpis', 'month', 'trend', 'heat', 'types', 'districts', 'states']), off: {} as Record<string, Set<string>> },
+  // The PDF dialog: the parts ticked (stats.ts PDF_PARTS ids); pick[field] = the values ticked for a
+  // field switched to "เฉพาะที่เลือก" (no entry = every value counts); last[field] keeps those ticks
+  // while it is switched back to "ทั้งหมด".
+  pdf: {
+    open: false,
+    sel: new Set<string>(['kpis', 'month', 'trend', 'heat', 'map', 'types', 'districts', 'states']),
+    pick: {} as Record<string, Set<string>>,
+    last: {} as Record<string, Set<string>>,
+  },
 }
 
 /** Values of one lookup list from the sheet's `database` tab. */
 export const lookup = (kind: string) => S.lookups.filter((l) => l.kind === kind).map((l) => l.value)
+
+/** The ตำบล of one อำเภอ, in the sheet's order. */
+export const subDistrictsOf = (district: string) =>
+  S.lookups.filter((l) => l.kind === 'SubDistrict' && l.parent === district).map((l) => l.value)
+
+/** Record states: the sheet's list, or the usual three before the first sync. */
+export const states = () => {
+  const l = lookup('State')
+  return l.length ? l : ['รอรับเรื่อง', 'ระหว่างดำเนินการ', 'ยุติ']
+}
 
 /** Officers switched on in Settings, plus `keep` (a record's current officer) even if it's off. */
 export function activeOfficers(keep = ''): string[] {
@@ -76,12 +100,13 @@ export function activeOfficers(keep = ''): string[] {
   return list
 }
 
-const today = () => new Date().toISOString().slice(0, 10)
+export const typeStyles = () => S.settings?.typeStyles ?? {}
+export const subTypeStyles = () => S.settings?.subTypeStyles ?? {}
 
 export const blankRec = (): Rec => ({
-  keyId: '', id: '', key: '', acceptDate: today(), receiveDate: '', channel: '',
-  reporter: '', address: '', contact: '', description: '', district: '', type: '', subType: '',
-  state: lookup('State')[0] ?? '', officer: '', remark: '', pin: '', topic: '', rev: 0, updatedAt: '',
+  keyId: '', id: '', key: '', acceptDate: today(), receiveDate: today(), channel: '',
+  reporter: '', address: '', contact: '', description: '', district: '', subDistrict: '', type: '', subType: '',
+  state: states()[0] ?? '', officer: '', remark: '', pin: '', topic: '', rev: 0, updatedAt: '',
 })
 
 export const blankDoc = (register: Doc['register']): Doc => ({

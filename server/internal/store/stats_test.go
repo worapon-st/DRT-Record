@@ -8,7 +8,7 @@ import (
 func TestComputeStats(t *testing.T) {
 	db := testDB(t)
 	ctx := context.Background()
-	for _, l := range []Lookup{{"Officer", "ก", false}, {"Officer", "ข", true}, {"Type", "ที่ดิน", false}, {"Type", "หนี้สิน", false}} {
+	for _, l := range []Lookup{{Kind: "Officer", Value: "ก"}, {Kind: "Officer", Value: "ข", Hidden: true}, {Kind: "Type", Value: "ที่ดิน"}, {Kind: "Type", Value: "หนี้สิน"}} {
 		if _, err := db.Exec("INSERT INTO lookups (kind, value, hidden) VALUES (?, ?, ?)", l.Kind, l.Value, l.Hidden); err != nil {
 			t.Fatal(err)
 		}

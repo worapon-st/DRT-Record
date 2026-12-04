@@ -34,6 +34,10 @@ type Client interface {
 	Append(ctx context.Context, a1 string, rows [][]any) error
 	// EnsureTab creates the tab with header as row 1 if it doesn't exist.
 	EnsureTab(ctx context.Context, title string, header []any) error
+	// EnsureGrid grows the tab to at least rows × cols cells (0 leaves that side alone).
+	// Sheets rejects any write past a tab's grid, and a new tab or a fresh copy of the
+	// template can be smaller than the columns and rows the app writes.
+	EnsureGrid(ctx context.Context, title string, rows, cols int) error
 	Title(ctx context.Context) (string, error)
 }
 
@@ -128,6 +132,34 @@ func (g *google_) EnsureTab(ctx context.Context, title string, header []any) err
 		return wrap(err)
 	}
 	return g.BatchUpdate(ctx, []Range{{A1: Tab(title) + "!A1", Values: [][]any{header}}})
+}
+
+func (g *google_) EnsureGrid(ctx context.Context, title string, rows, cols int) error {
+	ss, err := g.svc.Spreadsheets.Get(g.id).Fields("sheets.properties(sheetId,title,gridProperties)").Context(ctx).Do()
+	if err != nil {
+		return wrap(err)
+	}
+	for _, s := range ss.Sheets {
+		p := s.Properties
+		if p.Title != title {
+			continue
+		}
+		var reqs []*gs.Request
+		if gp := p.GridProperties; gp != nil {
+			if n := int64(rows) - gp.RowCount; rows > 0 && n > 0 {
+				reqs = append(reqs, &gs.Request{AppendDimension: &gs.AppendDimensionRequest{SheetId: p.SheetId, Dimension: "ROWS", Length: n}})
+			}
+			if n := int64(cols) - gp.ColumnCount; cols > 0 && n > 0 {
+				reqs = append(reqs, &gs.Request{AppendDimension: &gs.AppendDimensionRequest{SheetId: p.SheetId, Dimension: "COLUMNS", Length: n}})
+			}
+		}
+		if len(reqs) == 0 {
+			return nil
+		}
+		_, err := g.svc.Spreadsheets.BatchUpdate(g.id, &gs.BatchUpdateSpreadsheetRequest{Requests: reqs}).Context(ctx).Do()
+		return wrap(err)
+	}
+	return fmt.Errorf("the sheet has no tab %q", title)
 }
 
 func (g *google_) Title(ctx context.Context) (string, error) {

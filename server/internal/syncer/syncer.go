@@ -181,7 +181,7 @@ func findLayouts(ctx context.Context, c sheets.Client, st store.Settings) ([]tab
 	for _, r := range registers {
 		if tab := r.tab(st); tab != "" {
 			ls = append(ls, tabLayout{reg: r, tab: tab})
-			ranges = append(ranges, rng(tab, fmt.Sprintf("A1:%s%d", sheets.ColName(r.colRev+2), headerScan)))
+			ranges = append(ranges, rng(tab, fmt.Sprintf("A1:%s%d", sheets.ColName(r.lastAppCol()), headerScan)))
 		}
 	}
 	v, err := c.BatchGet(ctx, ranges)
@@ -232,8 +232,28 @@ func ensureLayout(ctx context.Context, c sheets.Client, st store.Settings) ([]ta
 				Values: [][]any{{"Rev", "DeletedAt", "WrittenBy"}},
 			})
 		}
+		for i, name := range l.reg.extra {
+			col := rc + 3 + i
+			switch h := str(cell(l.names, col)); h {
+			case name:
+			case "":
+				a := fmt.Sprintf("%s%d", sheets.ColName(col), l.header)
+				fix = append(fix, sheets.Range{A1: rng(l.tab, a+":"+a), Values: [][]any{{name}}})
+			default:
+				return nil, fmt.Errorf("tab %q: column %s is headed %q, but the app keeps %s there; move that column elsewhere",
+					l.tab, sheets.ColName(col), h, name)
+			}
+		}
 	}
+	subs, err := subDistrictSetup(ctx, c, st)
+	if err != nil {
+		return nil, err
+	}
+	fix = append(fix, subs...)
 	if len(fix) > 0 {
+		if err := growFor(ctx, c, fix); err != nil {
+			return nil, err
+		}
 		return ls, c.BatchUpdate(ctx, fix)
 	}
 	return ls, nil
@@ -314,6 +334,67 @@ func (s *Syncer) Sync(ctx context.Context) (push PushResult, pull PullResult, er
 	return push, pull, err
 }
 
+// CopyResult reports a CopyToSheet run: items queued per register, the tabs left alone
+// because they already hold data, and the push and pull that followed.
+type CopyResult struct {
+	Queued  map[string]int `json:"queued"`
+	Skipped []string       `json:"skipped"`
+	Push    PushResult     `json:"push"`
+	Pull    PullResult     `json:"pull"`
+}
+
+// CopyToSheet fills a new, empty sheet from this device: for every synced tab with no
+// data rows it queues the newest `limit` items of that register (0 = all) as creates,
+// then pushes and pulls. Tabs that already hold data are skipped, so it never doubles
+// rows. Local items that were not copied drop on the pull (the sheet is the source).
+func (s *Syncer) CopyToSheet(ctx context.Context, limit int) (res CopyResult, err error) {
+	res.Queued = map[string]int{}
+	err = s.guard("sync", func() error {
+		c, st, err := s.open(ctx)
+		if err != nil {
+			return err
+		}
+		ls, err := ensureLayout(ctx, c, st)
+		if err != nil {
+			return err
+		}
+		var ranges []string
+		for _, l := range ls {
+			ranges = append(ranges, rng(l.tab, fmt.Sprintf("B%d:%s", l.first, sheets.ColName(l.reg.dateCol))))
+		}
+		v, err := c.BatchGet(ctx, ranges)
+		if err != nil {
+			return err
+		}
+		for i, l := range ls {
+			if hasData(v[i]) {
+				res.Skipped = append(res.Skipped, l.tab)
+				continue
+			}
+			if res.Queued[l.reg.name], err = store.QueueCopy(ctx, s.DB, l.reg.name, limit); err != nil {
+				return err
+			}
+		}
+		if res.Push, err = s.push(ctx, c, st, ls); err != nil {
+			return err
+		}
+		res.Pull, err = s.pull(ctx, c, st, ls)
+		return err
+	})
+	return res, err
+}
+
+func hasData(rows [][]any) bool {
+	for _, row := range rows {
+		for _, v := range row {
+			if str(v) != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Test checks the connection and tab layout without writing anything.
 func (s *Syncer) Test(ctx context.Context) (string, error) {
 	c, st, err := s.open(ctx)
@@ -341,7 +422,7 @@ func (s *Syncer) pull(ctx context.Context, c sheets.Client, st store.Settings, l
 	var res PullResult
 	var ranges []string
 	for _, l := range ls {
-		ranges = append(ranges, rng(l.tab, fmt.Sprintf("A%d:%s", l.first, sheets.ColName(l.reg.colRev+1))))
+		ranges = append(ranges, rng(l.tab, fmt.Sprintf("A%d:%s", l.first, sheets.ColName(l.reg.lastAppCol()))))
 	}
 	ranges = append(ranges, rng(st.DatabaseTab, "A1:Z"), rng(st.LogTab, "A2:G"))
 	v, err := c.BatchGet(ctx, ranges)
@@ -438,8 +519,22 @@ func (s *Syncer) pull(ctx context.Context, c sheets.Client, st store.Settings, l
 		if _, err := tx.ExecContext(ctx, q, keep...); err != nil {
 			return res, err
 		}
+		subsCleared := false
 		for _, l := range lookups {
 			if _, ok := edited[l.Kind]; ok {
+				continue
+			}
+			if l.Kind == "SubDistrict" { // keyed on (อำเภอ, ตำบล): the name can repeat
+				if !subsCleared {
+					if _, err := tx.ExecContext(ctx, "DELETE FROM subdistricts"); err != nil {
+						return res, err
+					}
+					subsCleared = true
+				}
+				if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO subdistricts (district, name) VALUES (?, ?)",
+					l.Parent, l.Value); err != nil {
+					return res, err
+				}
 				continue
 			}
 			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO lookups (kind, value, hidden) VALUES (?, ?, ?)",
@@ -480,7 +575,7 @@ func eachString(ctx context.Context, tx *sql.Tx, q string, fn func(string)) erro
 	return rows.Err()
 }
 
-var lookupKinds = []string{"Type", "SubType", "Channel", "District", "State", "Officer", "Year"}
+var lookupKinds = []string{"Type", "SubType", "Channel", "District", "SubDistrict", "State", "Officer", "Year"}
 
 // parseLookups reads the `database` tab: one list per header in row 1. OfficerHidden
 // may hold a flag on the officer's row (TRUE / x) or an officer's name.
@@ -523,9 +618,14 @@ func parseLookups(rows [][]any) []store.Lookup {
 		if !ok {
 			continue
 		}
+		pc, hasParent := col["SubDistrictOf"]
 		for _, row := range rows[1:] {
 			if v := str(cell(row, ci)); v != "" {
-				out = append(out, store.Lookup{Kind: kind, Value: v, Hidden: kind == "Officer" && hidden[v]})
+				l := store.Lookup{Kind: kind, Value: v, Hidden: kind == "Officer" && hidden[v]}
+				if kind == "SubDistrict" && hasParent {
+					l.Parent = str(cell(row, pc))
+				}
+				out = append(out, l)
 			}
 		}
 	}
@@ -696,13 +796,23 @@ func (s *Syncer) push(ctx context.Context, c sheets.Client, st store.Settings, l
 		vals := append([]any(nil), it.values[1:]...)
 		vals[0] = sheets.Text(it.id)
 		rc := ts.reg.colRev
+		meta := append([]any{it.rev, sheets.Text(it.deletedAt), sheets.Text(mark)}, it.extra...)
+		for len(meta) < 3+len(ts.reg.extra) {
+			meta = append(meta, "") // an outbox item queued before the column existed
+		}
 		data = append(data,
 			sheets.Range{A1: rng(ts.tab, fmt.Sprintf("B%d:%s%d", row, sheets.ColName(ts.reg.lastCol), row)), Values: [][]any{vals}},
-			sheets.Range{A1: rng(ts.tab, fmt.Sprintf("%s%d:%s%d", sheets.ColName(rc), row, sheets.ColName(rc+2), row)),
-				Values: [][]any{{it.rev, sheets.Text(it.deletedAt), sheets.Text(mark)}}})
+			sheets.Range{A1: rng(ts.tab, fmt.Sprintf("%s%d:%s%d", sheets.ColName(rc), row, sheets.ColName(ts.reg.lastAppCol()), row)),
+				Values: [][]any{meta}})
 		ts.index[it.keyID] = sheetRow{row: row, rev: it.rev, id: it.id, writer: mark}
 	}
 
+	// Copied records keep their IDs: reserve them before a new record is given one.
+	for _, it := range items {
+		if ts := tabs[it.register]; ts != nil && it.op == "create" && it.item.id != "" {
+			ts.ids.see(it.item.id, it.item.acceptDate)
+		}
+	}
 	for _, it := range items {
 		ts := tabs[it.register]
 		if ts == nil || blocked[it.keyID] {
@@ -759,6 +869,16 @@ func (s *Syncer) push(ctx context.Context, c sheets.Client, st store.Settings, l
 		done = append(done, it.id)
 	}
 
+	if len(adds) > 0 { // new rows can go past the tab's last row
+		var grow []sheets.Range
+		for _, a := range adds {
+			grow = append(grow, sheets.Range{A1: rng(a.ts.tab, fmt.Sprintf("A%d", a.row)),
+				Values: [][]any{make([]any, a.ts.reg.lastAppCol()+1)}})
+		}
+		if err := growFor(ctx, c, grow); err != nil {
+			return res, err
+		}
+	}
 	if len(data) > 0 {
 		if err := c.BatchUpdate(ctx, data); err != nil {
 			return res, err
@@ -921,6 +1041,9 @@ func (s *Syncer) pushLists(ctx context.Context, c sheets.Client, st store.Settin
 		}
 	}
 	if len(data) > 0 {
+		if err := growFor(ctx, c, data); err != nil {
+			return err
+		}
 		if err := c.BatchUpdate(ctx, data); err != nil {
 			return err
 		}
@@ -1203,4 +1326,33 @@ func (s *Syncer) Loop(ctx context.Context) {
 		}
 		first = false
 	}
+}
+
+// growFor makes every tab that data writes to big enough for it (EnsureGrid, once per tab):
+// Sheets rejects a write past a tab's grid, and a new copy of the template may have only
+// the columns its own formulas use, or 1000 rows.
+func growFor(ctx context.Context, c sheets.Client, data []sheets.Range) error {
+	need := map[string][2]int{}
+	var order []string
+	for _, d := range data {
+		tab, c1, r1, _, _, err := sheets.ParseA1(d.A1)
+		if err != nil {
+			return err
+		}
+		n, ok := need[tab]
+		if !ok {
+			order = append(order, tab)
+		}
+		for i, row := range d.Values {
+			n[0] = max(n[0], r1+i+1)
+			n[1] = max(n[1], c1+len(row))
+		}
+		need[tab] = n
+	}
+	for _, tab := range order {
+		if err := c.EnsureGrid(ctx, tab, need[tab][0], need[tab][1]); err != nil {
+			return err
+		}
+	}
+	return nil
 }

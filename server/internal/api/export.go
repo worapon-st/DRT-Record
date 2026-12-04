@@ -36,29 +36,39 @@ func saveCSV(c *gin.Context, register string, rows int, fill func(io.Writer) err
 	c.JSON(http.StatusOK, gin.H{"path": p, "rows": rows})
 }
 
-// POST /records/export.csv?year=&from=&to=&q=&sort=&order= — the list as currently filtered.
+// keepIf drops the items whose field is not one of the query's repeated `param` values
+// (the ledger's type, state and sender filters, which run in the UI, not in SQL).
+func keepIf[T any](c *gin.Context, items []T, param string, field func(T) string) []T {
+	vals := c.QueryArray(param)
+	if len(vals) == 0 {
+		return items
+	}
+	keep := map[string]bool{}
+	for _, v := range vals {
+		keep[v] = true
+	}
+	out := items[:0]
+	for _, it := range items {
+		if keep[field(it)] {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// POST /records/export.csv?year=&from=&to=&q=&sort=&order=&type=&state= — the list as currently filtered.
 func (h handler) exportRecords(c *gin.Context) {
 	recs, err := store.ListRecords(c, h.db, listQuery(c))
 	if err != nil {
 		fail(c, err)
 		return
 	}
-	if t := c.QueryArray("type"); len(t) > 0 { // the type chips filter in the UI, not in SQL
-		keep := map[string]bool{}
-		for _, v := range t {
-			keep[v] = true
-		}
-		out := recs[:0]
-		for _, r := range recs {
-			if keep[r.Type] {
-				out = append(out, r)
-			}
-		}
-		recs = out
-	}
+	recs = keepIf(c, recs, "type", func(r store.Record) string { return r.Type })
+	recs = keepIf(c, recs, "state", func(r store.Record) string { return r.State })
 	saveCSV(c, store.RegRecord, len(recs), func(w io.Writer) error { return export.Records(w, recs) })
 }
 
+// POST /docs/:register/export.csv?…&sender= — the list as currently filtered.
 func (h handler) exportDocs(c *gin.Context) {
 	reg, ok := docRegister(c)
 	if !ok {
@@ -69,5 +79,6 @@ func (h handler) exportDocs(c *gin.Context) {
 		fail(c, err)
 		return
 	}
+	docs = keepIf(c, docs, "sender", func(d store.Doc) string { return d.Sender })
 	saveCSV(c, reg, len(docs), func(w io.Writer) error { return export.Docs(w, reg, docs) })
 }

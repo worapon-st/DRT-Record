@@ -2,6 +2,7 @@ package sheets
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 )
@@ -12,10 +13,13 @@ import (
 type Fake struct {
 	mu   sync.Mutex
 	Tabs map[string][][]any
-	// Calls counts BatchUpdate calls (writes) for assertions.
-	Calls int
+	// Calls counts BatchUpdate calls (writes) for assertions; GridCalls counts EnsureGrid.
+	Calls, GridCalls int
 	// BeforeWrite, if set, runs at the start of BatchUpdate (to simulate another device).
 	BeforeWrite func(f *Fake)
+	// Grid, if set for a tab, is its size {rows, cols}: a write past it fails as in Sheets,
+	// until EnsureGrid grows it. Tabs without an entry are unbounded.
+	Grid map[string][2]int
 	// ArrayKeys simulates, per tab, the template's array formula in the KeyID header cell
 	// that fills column A below it.
 	ArrayKeys map[string]ArrayKey
@@ -151,6 +155,16 @@ func (f *Fake) BatchUpdate(_ context.Context, data []Range) error {
 		if err != nil {
 			return err
 		}
+		if g, ok := f.Grid[tab]; ok {
+			for i, row := range d.Values {
+				if r1+i >= g[0] || c1+len(row) > g[1] {
+					return fmt.Errorf("Range (%s) exceeds grid limits. Max rows: %d, max columns: %d", d.A1, g[0], g[1])
+				}
+			}
+		}
+	}
+	for _, d := range data {
+		tab, c1, r1, _, _, _ := ParseA1(d.A1)
 		for i, row := range d.Values {
 			for j, v := range row {
 				f.set(tab, r1+i, c1+j, v)
@@ -186,6 +200,18 @@ func (f *Fake) EnsureTab(_ context.Context, title string, header []any) error {
 	for j, v := range header {
 		f.set(title, 0, j, v)
 	}
+	return nil
+}
+
+func (f *Fake) EnsureGrid(_ context.Context, title string, rows, cols int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.GridCalls++
+	g, ok := f.Grid[title]
+	if !ok {
+		return nil
+	}
+	f.Grid[title] = [2]int{max(g[0], rows), max(g[1], cols)}
 	return nil
 }
 

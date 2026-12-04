@@ -103,6 +103,15 @@ var migrations = []string{
 	// 4: a short Topic headline on records (sheet column R) and letters (column K).
 	`ALTER TABLE records ADD COLUMN topic TEXT;
 	 ALTER TABLE docs ADD COLUMN topic TEXT;`,
+	// 5: ตำบล on records (sheet column AG) and the ตำบล list of each อำเภอ (the `database`
+	// tab's SubDistrict / SubDistrictOf columns). Kept apart from lookups: a ตำบล name can
+	// repeat across อำเภอ, and lookups are keyed on (kind, value).
+	`ALTER TABLE records ADD COLUMN sub_district TEXT;
+	 CREATE TABLE subdistricts (
+	   district TEXT NOT NULL,
+	   name     TEXT NOT NULL,
+	   PRIMARY KEY (district, name)
+	 );`,
 }
 
 // Open opens (and migrates) the SQLite database at path.

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- DRT Complain Tracker app logo: a register page (one line per state colour) with the
+       round receiving stamp, on the app's ink-blue accent. Source for `tauri icon`. -->
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="#2b4a6f"/>
+  <rect x="32" y="32" width="960" height="480" rx="216" fill="#ffffff" opacity=".05"/>
+  <!-- page with a folded corner -->
+  <path d="M268 196h356l132 132v468a36 36 0 0 1-36 36H268a36 36 0 0 1-36-36V232a36 36 0 0 1 36-36z" fill="#ffffff"/>
+  <path d="M624 196v96a36 36 0 0 0 36 36h96z" fill="#c9d3e0"/>
+  <!-- ledger rows: a stamped number box, then a line in each state colour -->
+  <rect x="300" y="300" width="128" height="56" rx="10" fill="none" stroke="#2b4a6f" stroke-width="16"/>
+  <rect x="300" y="420" width="360" height="40" rx="20" fill="#3d7a4f"/>
+  <rect x="300" y="508" width="300" height="40" rx="20" fill="#a86b12"/>
+  <rect x="300" y="596" width="220" height="40" rx="20" fill="#b4533a"/>
+  <!-- receiving stamp -->
+  <g transform="rotate(-14 700 712)">
+    <circle cx="700" cy="712" r="156" fill="#ffffff"/>
+    <circle cx="700" cy="712" r="132" fill="none" stroke="#b4533a" stroke-width="22"/>
+    <circle cx="700" cy="712" r="92" fill="none" stroke="#b4533a" stroke-width="10"/>
+    <path d="M652 714l34 34 66-72" fill="none" stroke="#b4533a" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

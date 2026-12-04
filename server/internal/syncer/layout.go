@@ -22,6 +22,7 @@ const (
 	colRev      = 29 // AD
 	colDeleted  = 30 // AE
 	colWriter   = 31 // AF: "<device>:<outbox id>" of the last app write, for crash recovery
+	colSubDist  = 32 // AG: ตำบล, added by the app (the record register's first extra column)
 	lockTab     = "_sync_lock"
 )
 
@@ -134,7 +135,7 @@ func parseDate(v any) (string, bool) {
 	return "", false
 }
 
-// fromRow maps a `record` row (A..AE) to a Record. unparsed reports a non-empty
+// fromRow maps a `record` row (A..AG) to a Record. unparsed reports a non-empty
 // AcceptDate that couldn't be read; the raw text is kept so nothing is lost.
 func fromRow(row []any) (r store.Record, unparsed bool) {
 	s := func(i int) string { return str(cell(row, i)) }
@@ -155,6 +156,7 @@ func fromRow(row []any) (r store.Record, unparsed bool) {
 	r.State, r.Officer, r.Remark, r.Pin, r.Topic = s(13), s(14), s(15), s(16), s(17)
 	r.Rev = num(cell(row, colRev))
 	r.DeletedAt = s(colDeleted)
+	r.SubDistrict = s(colSubDist)
 	return r, unparsed
 }
 

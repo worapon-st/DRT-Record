@@ -38,6 +38,9 @@ type scriptReply struct {
 // ErrScript is a web app that is reachable but not set up (no token or Sheets service).
 var ErrScript = errors.New("the Apps Script web app isn't set up")
 
+// ErrScriptOld is a web app deployed from an older Code.gs that lacks a call the app needs.
+var ErrScriptOld = errors.New("the Apps Script web app runs an older Code.gs")
+
 // ErrToken is a web app that answered but rejected the token: it doesn't equal DRT_TOKEN.
 var ErrToken = errors.New("the web app rejected the token")
 
@@ -80,6 +83,10 @@ func (s *script) call(ctx context.Context, op string, args map[string]any, out a
 			return fmt.Errorf("%w: %w", ErrAccess, ErrToken)
 		case "no_token", "no_sheets_service":
 			return fmt.Errorf("%w: %s", ErrScript, r.Error)
+		case "bad_request":
+			if strings.HasPrefix(r.Error, "unknown op") {
+				return fmt.Errorf("%w (%s): paste the new appscript/Code.gs and deploy a new version", ErrScriptOld, r.Error)
+			}
 		}
 		return fmt.Errorf("apps script: %s", r.Error)
 	}
@@ -127,6 +134,10 @@ func (s *script) Append(ctx context.Context, a1 string, rows [][]any) error {
 
 func (s *script) EnsureTab(ctx context.Context, title string, header []any) error {
 	return s.call(ctx, "ensureTab", map[string]any{"title": title, "header": header}, nil)
+}
+
+func (s *script) EnsureGrid(ctx context.Context, title string, rows, cols int) error {
+	return s.call(ctx, "ensureGrid", map[string]any{"title": title, "rows": rows, "cols": cols}, nil)
 }
 
 func (s *script) Title(ctx context.Context) (string, error) {
