@@ -17,7 +17,7 @@
  * Response: {ok: true, result} or {ok: false, code, error}.
  */
 
-const VERSION = 1;
+const VERSION = 2;
 
 function doPost(e) {
   let req;
@@ -102,6 +102,24 @@ const OPS = {
     Sheets.Spreadsheets.Values.update({ values: [req.header] }, id, quoteTab_(req.title) + '!A1', {
       valueInputOption: 'USER_ENTERED',
     });
+    return null;
+  },
+
+  /** title, rows, cols → grows the tab to at least rows × cols (0 = leave that side). Writes
+   *  past a tab's grid fail, and a new tab or copy of the template can be smaller than the app needs. */
+  ensureGrid: function (req) {
+    const id = sheetId_();
+    const ss = Sheets.Spreadsheets.get(id, { fields: 'sheets.properties(sheetId,title,gridProperties)' });
+    const sh = (ss.sheets || []).filter(function (s) { return s.properties.title === req.title; })[0];
+    if (!sh) throw new Error('the sheet has no tab ' + req.title);
+    const p = sh.properties, g = p.gridProperties || {}, reqs = [];
+    if (req.rows > (g.rowCount || 0)) {
+      reqs.push({ appendDimension: { sheetId: p.sheetId, dimension: 'ROWS', length: req.rows - (g.rowCount || 0) } });
+    }
+    if (req.cols > (g.columnCount || 0)) {
+      reqs.push({ appendDimension: { sheetId: p.sheetId, dimension: 'COLUMNS', length: req.cols - (g.columnCount || 0) } });
+    }
+    if (reqs.length) Sheets.Spreadsheets.batchUpdate({ requests: reqs }, id);
     return null;
   },
 

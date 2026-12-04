@@ -18,10 +18,11 @@ import (
 const (
 	headerRow   = 5 // 1-based
 	firstRow    = 6
-	lastDataCol = 16 // Q (Pin)
+	lastDataCol = 17 // R (Topic)
 	colRev      = 29 // AD
 	colDeleted  = 30 // AE
 	colWriter   = 31 // AF: "<device>:<outbox id>" of the last app write, for crash recovery
+	colSubDist  = 32 // AG: ตำบล, added by the app (the record register's first extra column)
 	lockTab     = "_sync_lock"
 )
 
@@ -134,7 +135,7 @@ func parseDate(v any) (string, bool) {
 	return "", false
 }
 
-// fromRow maps a `record` row (A..AE) to a Record. unparsed reports a non-empty
+// fromRow maps a `record` row (A..AG) to a Record. unparsed reports a non-empty
 // AcceptDate that couldn't be read; the raw text is kept so nothing is lost.
 func fromRow(row []any) (r store.Record, unparsed bool) {
 	s := func(i int) string { return str(cell(row, i)) }
@@ -152,9 +153,10 @@ func fromRow(row []any) (r store.Record, unparsed bool) {
 	r.ReceiveDate, _ = date(4)
 	r.Channel, r.Reporter, r.Address, r.Contact = s(5), s(6), s(7), s(8)
 	r.Description, r.District, r.Type, r.SubType = s(9), s(10), s(11), s(12)
-	r.State, r.Officer, r.Remark, r.Pin = s(13), s(14), s(15), s(16)
+	r.State, r.Officer, r.Remark, r.Pin, r.Topic = s(13), s(14), s(15), s(16), s(17)
 	r.Rev = num(cell(row, colRev))
 	r.DeletedAt = s(colDeleted)
+	r.SubDistrict = s(colSubDist)
 	return r, unparsed
 }
 
@@ -168,13 +170,13 @@ func sheetDate(iso string) any {
 	return sheets.Text(iso)
 }
 
-// toRow is the A..Q values for a record, text quote-prefixed so Sheets keeps it literal.
+// toRow is the A..R values for a record, text quote-prefixed so Sheets keeps it literal.
 func toRow(r store.Record) []any {
 	t := sheets.Text
 	date := sheetDate
 	return []any{t(r.KeyID), t(r.ID), t(r.Key), date(r.AcceptDate), date(r.ReceiveDate), t(r.Channel),
 		t(r.Reporter), t(r.Address), t(r.Contact), t(r.Description), t(r.District), t(r.Type),
-		t(r.SubType), t(r.State), t(r.Officer), t(r.Remark), t(r.Pin)}
+		t(r.SubType), t(r.State), t(r.Officer), t(r.Remark), t(r.Pin), t(r.Topic)}
 }
 
 // idAllocator hands out the next record ID per accept-year, copying the existing format:

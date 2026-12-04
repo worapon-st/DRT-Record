@@ -11,7 +11,7 @@ import (
 // withDocs adds `report` (header on row 3, unlike `record`) and an empty `extra-doc` tab,
 // and turns both registers on for the device.
 func withDocs(f *sheets.Fake) {
-	hdr := []string{"KeyID", "ID", "AcceptDate", "BookDate", "Sender", "BookNumber", "Description", "RootNumber", "Officer", "Pin"}
+	hdr := []string{"KeyID", "ID", "AcceptDate", "BookDate", "Sender", "BookNumber", "Description", "RootNumber", "Officer", "Pin", "Topic"}
 	f.Set("report", 0, 0, "ทะเบียนหนังสือรายงานผล")
 	for i, h := range hdr {
 		f.Set("report", 2, i, h)

@@ -1,409 +1,391 @@
-import { S, PAGE, REGISTERS, activeOfficers, lookup, regInfo, type Drawer } from './state'
+// The ledger screen of each register: bento overview, toolbar, and the sortable table.
+import { S, lookup, regInfo, states, typeStyles } from './state'
 import type { Doc, Item, Rec } from './types'
-import { ICON, be, esc, fieldList, fmtDate, fmtDateTime, stateLook, styleFor, svg, typeIcon } from './ui'
-import { DOC_COLS, DOC_HEAD, DOC_SORTS, docCard, docFormBody, docViewBody } from './docs'
+import {
+  addDays, be, daysSince, esc, fmtDate, glyph, icon, iso, isISO, nf, shortName, stampNo, stateColor, stateTag, styleFor,
+} from './ui'
 
-const $ = (id: string) => document.getElementById(id)!
+const $ = (id: string) => document.getElementById(id)
 
-export const SORTS: [string, string][] = [
-  ['acceptDate', 'วันที่รับเรื่อง'], ['id', 'เลขที่'], ['reporter', 'ผู้ร้อง'], ['district', 'อำเภอ'],
-  ['type', 'ประเภท'], ['state', 'สถานะ'], ['officer', 'เจ้าหน้าที่'],
-]
+/** Days after which an open complaint reads as overdue. */
+export const LATE = 30
+const isRec = () => S.reg === 'record'
+export const yearOf = (r: Item) => (/^\d{4}-/.test(r.acceptDate) ? r.acceptDate.slice(0, 4) : '')
 
-const styles = () => S.settings?.typeStyles ?? {}
-const subStyles = () => S.settings?.subTypeStyles ?? {}
+/** A complaint's type icon in its configured colour. */
+export const typeIcon = (type: string, size = 16) => {
+  const st = styleFor(type, typeStyles())
+  return glyph(st.icon, st.color, size)
+}
 
-// ---- page skeleton (rendered once per visit, so typing in search keeps focus) ----
+// [key, header, class, width]; col-district/col-type/col-officer step aside when the panel opens.
+type Col = [string, string, string, number]
+const COLS: Record<string, Col[]> = {
+  record: [
+    ['id', 'เลขที่', '', 112], ['acceptDate', 'วันที่รับ', 'col-date', 112], ['topic', 'หัวข้อ · ผู้ร้อง', '', 0],
+    ['district', 'อำเภอ', 'col-district', 128], ['type', 'ประเภท', 'col-type', 176], ['officer', 'เจ้าหน้าที่', 'col-officer', 148],
+    ['age', 'อายุเรื่อง', 'r', 88], ['state', 'สถานะ', '', 168],
+  ],
+  report: [
+    ['id', 'เลขที่', '', 112], ['acceptDate', 'วันที่รับ', 'col-date', 112], ['topic', 'หัวข้อ · ผู้ส่ง', '', 0],
+    ['bookNumber', 'หนังสือที่ · ลงวันที่', 'col-district', 176], ['ref', 'เรื่องเลขที่', '', 120], ['officer', 'เจ้าหน้าที่', 'col-officer', 148],
+  ],
+  'extra-doc': [
+    ['id', 'เลขที่', '', 112], ['acceptDate', 'วันที่รับ', 'col-date', 112], ['topic', 'หัวข้อ · ผู้ส่ง', '', 0],
+    ['bookNumber', 'หนังสือที่ · ลงวันที่', 'col-district', 196], ['ref', 'สิ่งที่ส่งมาด้วย', 'col-type', 200], ['officer', 'เจ้าหน้าที่', 'col-officer', 148],
+  ],
+}
+export const sortKeys = () => COLS[S.reg].map(([k]) => k)
 
-export const sortsFor = () => (S.reg === 'record' ? SORTS : DOC_SORTS)
+// ---- filtering and sorting (client side: every live item of the register is loaded) --------
+
+/** "0012/2569" → "25690012" so IDs sort by year, then number; items waiting for an ID count as newest. */
+const idKey = (id: string) => (/^\d+\/\d{4}$/.test(id) ? id.split('/').reverse().map((p, i) => (i ? p.padStart(6, '0') : p)).join('') : 'z') // no ID yet = newest (a letter sorts after digits in any collation)
+
+export function visible(): Item[] {
+  const f = S.f
+  const q = f.q.trim().toLowerCase()
+  const hay = (r: Item) => isRec()
+    ? (({ id, topic, reporter, district, subDistrict, officer, description, channel, type, subType }) => [id, topic, reporter, district, subDistrict, officer, description, channel, type, subType])(r as Rec)
+    : (({ id, topic, sender, bookNumber, ref, officer, description }) => [id, topic, sender, bookNumber, ref, officer, description])(r as Doc)
+  const list = (S.items[S.reg] ?? []).filter((r: Item) =>
+    (!f.year || yearOf(r) === f.year) &&
+    (!isRec() || !f.st || (r as Rec).state === f.st) &&
+    (!f.type || (isRec() ? (r as Rec).type : (r as Doc).sender) === f.type) &&
+    (!f.from || r.acceptDate >= f.from) &&
+    (!f.to || r.acceptDate <= f.to) &&
+    (!q || hay(r).join(' ').toLowerCase().includes(q)))
+  const key = (r: Item): string | number =>
+    f.sort === 'age' ? ((r as Rec).state === 'ยุติ' ? -1 : daysSince(r.acceptDate))
+      : f.sort === 'id' ? idKey(r.id)
+      : f.sort === 'ref' && S.reg === 'report' ? idKey((r as Doc).ref)
+      : String((r as Record<string, unknown>)[f.sort] ?? '')
+  list.sort((a, b) => {
+    const A = key(a), B = key(b)
+    let c = typeof A === 'number' ? A - (B as number) : String(A).localeCompare(String(B), 'th')
+    if (!c) c = idKey(a.id).localeCompare(idKey(b.id))
+    return f.desc ? -c : c
+  })
+  return list
+}
+
+// ---- page skeleton (once per visit, so typing in search keeps focus) -----------------------
 
 export function renderLedger() {
+  const info = regInfo(S.reg)
   const f = S.f
-  const isRec = S.reg === 'record'
-  $('main').innerHTML = `
-  <section aria-label="ทะเบียน${regInfo(S.reg).label}" class="flex flex-col gap-6">
+  $('view')!.innerHTML = `
     <div id="conflicts"></div>
-    <div role="tablist" aria-label="ทะเบียน" class="flex flex-wrap gap-x-9 gap-y-2 border-b border-stone-200">
-      ${REGISTERS.map((r) => {
-        const on = r.id === S.reg
-        return `<button type="button" role="tab" aria-selected="${on}" data-act="pickReg" data-v="${r.id}"
-          class="-mb-px cursor-pointer border-0 border-b-2 bg-transparent px-0 pb-3 pt-0 text-[15px] hover:text-stone-900
-          ${on ? 'border-stone-900 font-semibold text-stone-900' : 'border-transparent text-stone-500'}">${r.label}</button>`
-      }).join('')}
+    <header class="page-head">
+      <div class="title-row"><h1 id="page-title">${esc(info.label)} <span class="yr num" id="title-year"></span></h1></div>
+      <div class="actions">
+        <button type="button" class="btn btn-s" data-act="exportCsv" title="บันทึกรายการที่แสดงตามตัวกรองตอนนี้เป็นไฟล์ CSV ในโฟลเดอร์ Downloads">${icon('download')}ส่งออก CSV</button>
+        <button type="button" class="btn btn-p" data-act="newItem">${icon('plus')}${info.add}</button>
+      </div>
+    </header>
+    <div class="bento" id="figs" aria-label="ภาพรวม"></div>
+    <div class="toolbar" role="search">
+      <label class="search">${icon('search')}
+        <input class="field" id="q" type="search" data-on="q" value="${esc(f.q)}" placeholder="${esc(info.ph)}" aria-label="ค้นหา">
+        <span class="kbd" aria-hidden="true">/</span></label>
+      <div class="seg" role="group" aria-label="ปี" id="years"></div>
+      <div class="seg" role="group" aria-label="สถานะ" id="states" ${isRec() ? '' : 'hidden'}></div>
+      <span class="spacer"></span>
+      <select class="field" id="type" data-on="type" aria-label="${isRec() ? 'ประเภท' : 'ผู้ส่ง'}"></select>
+      <div class="range">
+        <input class="field" type="date" data-on="from" value="${esc(f.from)}" aria-label="รับตั้งแต่">
+        <span>ถึง</span>
+        <input class="field" type="date" data-on="to" value="${esc(f.to)}" aria-label="ถึงวันที่">
+      </div>
+      <button type="button" class="btn btn-s btn-icon" id="clear-sort" data-act="clearSort" aria-label="ล้างการเรียงและตัวกรอง"
+        title="ล้างการเรียงและตัวกรอง (กลับไปเรียงตามวันที่รับ ล่าสุดก่อน)">${icon('broom')}</button>
     </div>
-    <div class="flex flex-wrap items-end gap-3">
-      <div class="flex min-w-0 flex-[1_1_300px] flex-col gap-2">
-        <label for="rec-search" class="label">ค้นหา</label>
-        <div class="relative">
-          <span class="absolute left-4 top-[15px] text-stone-500">${svg(ICON.search, 18)}</span>
-          <input id="rec-search" type="search" class="field pl-[46px]" value="${esc(f.q)}" data-on="q"
-            placeholder="${isRec ? 'เลขที่ ผู้ร้อง รายละเอียด อำเภอ หรือเจ้าหน้าที่' : 'เลขที่ เรื่อง ผู้ส่ง เลขที่หนังสือ หรือเจ้าหน้าที่'}">
-        </div>
-      </div>
-      <div class="flex max-w-[200px] flex-[1_1_150px] flex-col gap-2">
-        <label for="rec-from" class="label">${isRec ? 'รับเรื่องตั้งแต่' : 'รับหนังสือตั้งแต่'}</label>
-        <input id="rec-from" type="date" class="field px-3" value="${esc(f.from)}" data-on="from">
-      </div>
-      <div class="flex max-w-[200px] flex-[1_1_150px] flex-col gap-2">
-        <label for="rec-to" class="label">ถึง</label>
-        <input id="rec-to" type="date" class="field px-3" value="${esc(f.to)}" data-on="to">
-      </div>
-      <div class="flex max-w-[240px] flex-[1_1_180px] flex-col gap-2">
-        <label for="rec-sort" class="label">เรียงตาม</label>
-        <div class="flex">
-          <select id="rec-sort" class="field min-w-0 flex-1" data-on="sort">
-            ${sortsFor().map(([v, l]) => `<option value="${v}" ${v === f.sort ? 'selected' : ''}>${l}</option>`).join('')}
-          </select>
-          <button type="button" id="sort-dir" class="btn-s grid h-12 w-12 shrink-0 cursor-pointer place-items-center border-l-0"
-            data-act="flipDir"></button>
-          <button type="button" class="btn-s grid h-12 w-12 shrink-0 cursor-pointer place-items-center border-l-0" data-act="clearSort"
-            aria-label="ล้างการเรียงและตัวกรอง" title="ล้างการเรียงและตัวกรอง (กลับไปเรียงตามวันที่รับ ล่าสุดก่อน)">${svg(ICON.broom, 18)}</button>
-        </div>
-      </div>
-      <button type="button" class="btn btn-s h-12" data-act="exportCsv" title="บันทึกรายการที่แสดงตามตัวกรองตอนนี้เป็นไฟล์ CSV ในโฟลเดอร์ Downloads">ส่งออก CSV</button>
-      <button type="button" class="btn btn-p h-12" data-act="newRecord">${svg(ICON.plus, 16, 2)}${isRec ? 'เพิ่มเรื่อง' : 'ลงรับหนังสือ'}</button>
-    </div>
-    <div id="chips" class="flex flex-wrap items-center gap-x-9 gap-y-3"></div>
-  </section>
-  <div id="results" class="mt-[60px] flex flex-col gap-[72px]"></div>`
-  renderSortDir()
+    <div class="ledger">
+      <table aria-label="ทะเบียน${esc(info.label)}">
+        <colgroup id="cols"></colgroup>
+        <thead><tr id="thead"></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div id="more"></div>
+      <div class="table-foot"><span id="foot-l"></span>
+        <span>เลือกแถวแล้วกด <span class="kbd">Enter</span> เพื่อเปิด · <span class="kbd">N</span> ${info.add}</span></div>
+    </div>`
   renderConflicts()
   renderResults()
+  replayFigs()
 }
 
-export function renderSortDir() {
-  const label = S.f.desc ? 'มากไปน้อย (ล่าสุดก่อน)' : 'น้อยไปมาก (เก่าสุดก่อน)'
-  const b = document.getElementById('sort-dir')
-  if (b) {
-    b.innerHTML = svg(S.f.desc ? ICON.desc : ICON.asc, 18)
-    b.setAttribute('aria-label', label)
-    b.title = label
-  }
+/** Everything that follows the data and the filters. */
+export function renderResults() {
+  if (S.view !== 'ledger' || !$('figs')) return
+  renderHead()
+  renderTable()
 }
 
-const chip = (on: boolean, act: string, value: string, label: string) =>
-  `<button type="button" class="chip ${on ? 'chip-on' : 'chip-off'} flex items-center gap-2" aria-pressed="${on}"
-     data-act="${act}" data-v="${esc(value)}">${label}</button>`
-
-function renderChips() {
-  const el = document.getElementById('chips')
+// play the tiles' cascade once when a ledger opens; filter changes redraw without it
+let figsTimer: number | undefined
+export function replayFigs() {
+  const el = $('figs')
   if (!el) return
-  const now = String(new Date().getFullYear())
-  const years = S.years.map((y) => y.year)
-  if (!years.includes(now)) years.unshift(now)
-  if (S.f.year && !years.includes(S.f.year)) years.push(S.f.year)
-  years.sort((a, b) => b.localeCompare(a))
-  const types = S.reg !== 'record' ? [] : [...new Set([...lookup('Type'), ...S.records.map((r) => r.type).filter(Boolean)])]
-  el.innerHTML = `
-    <div role="group" aria-label="ปี" class="flex flex-wrap gap-2">
-      ${years.map((y) => chip(S.f.year === y, 'pickYear', y, `${be(y)}`)).join('')}
-      ${chip(S.f.year === '', 'pickYear', '', 'ทุกปี')}
-    </div>
-    <div role="group" aria-label="ประเภท" class="flex flex-wrap gap-2 ${types.length ? '' : 'hidden'}">
-      ${types.map((t) => {
-        const st = styleFor(t, styles())
-        const on = S.f.types.has(t)
-        return chip(on, 'toggleType', t, `${typeIcon(st.icon, on ? '#FAFAF9' : st.color, 14)}${esc(t)}`)
-      }).join('')}
+  el.classList.remove('ready')
+  void el.offsetWidth
+  clearTimeout(figsTimer)
+  figsTimer = window.setTimeout(() => el.classList.add('ready'), 1400)
+}
+
+// ---- overview tiles --------------------------------------------------------------------------
+
+function weekly(items: Item[]) {
+  const now = new Date()
+  return Array.from({ length: 12 }, (_, i) => {
+    const end = iso(addDays(now, -7 * (11 - i))), start = iso(addDays(now, -7 * (11 - i) - 6))
+    return items.filter((r) => r.acceptDate >= start && r.acceptDate <= end).length
+  })
+}
+
+function weeksHTML(weeks: number[], title: string) {
+  const max = Math.max(1, ...weeks)
+  return `<div class="weeks" aria-label="${title} 12 สัปดาห์ล่าสุด">
+    <span class="l" style="margin-bottom:8px">${title}</span>
+    <div class="bars">${weeks.map((n, i) => `<span class="${i === 11 ? 'now' : ''}" style="--j:${i};height:${(n / max) * 100}%" title="${nf(n)} รายการ"></span>`).join('')}</div>
+    <div class="ax"><span>12 สัปดาห์ก่อน</span><span>สัปดาห์นี้</span></div>
+  </div>`
+}
+
+const vsText = (now: number, before: number, unit: string, unitBefore: string) => {
+  const diff = now - before
+  return `${unit} <b>${nf(now)}</b> · ${diff === 0 ? 'เท่ากับ' : diff > 0 ? `มากกว่า ${nf(diff)} จาก` : `น้อยกว่า ${nf(-diff)} จาก`}${unitBefore}`
+}
+
+/** Pinned items of the shown year, newest first; each opens its detail. */
+function pinBox(items: Item[]) {
+  const pinned = items.filter((r) => r.pin).sort((a, b) => b.acceptDate.localeCompare(a.acceptDate))
+  return `<div class="pins">
+    <div class="pins-h"><span class="l">${icon('pin')}ปักหมุดติดตาม</span><b>${nf(pinned.length)}</b></div>
+    ${pinned.length ? `<ol tabindex="0" aria-label="รายการที่ปักหมุด ${nf(pinned.length)} รายการ">${pinned.map((r) => `
+      <li><button type="button" data-act="open" data-v="${esc(r.keyId)}" title="${esc(r.pin)}">${stampNo(r.id)}<span class="tp">${esc(r.topic || r.description)}</span></button></li>`).join('')}</ol>`
+      : '<p class="pins more" style="margin:0">ยังไม่มีรายการที่ปักหมุด</p>'}
+  </div>`
+}
+
+function shareTile(label: string, n: number, total: number, color: string, i: number) {
+  const p = total ? Math.round((n / total) * 100) : 0
+  return `<div class="tile share" style="--i:${i}">
+      <div class="head"><span class="l"><span class="dot" style="background:${color}"></span>${label}</span><span class="pct" style="color:${color}">${p}%</span></div>
+      <span class="v">${nf(n)}<small>จาก ${nf(total)} เรื่อง</small></span>
+      <div class="pbar" role="img" aria-label="${p}% ของเรื่องทั้งหมด"><i style="width:${p}%;background:${color}"></i></div>
     </div>`
 }
 
-// ---- results ----------------------------------------------------------------------
-
-function visible(): Item[] {
-  if (S.reg !== 'record') return S.docs
-  return S.f.types.size ? S.records.filter((r) => S.f.types.has(r.type)) : S.records
+const rankList = (rows: [string, number][], empty: string) => {
+  const max = Math.max(1, ...rows.map(([, c]) => c))
+  return `<ol>${rows.map(([n, c], j) => `<li style="--j:${j}"><span class="nm" title="${esc(n)}">${esc(n || 'ไม่ระบุ')}</span><span class="bar"><i style="width:${(c / max) * 100}%"></i></span><b>${nf(c)}</b></li>`).join('') || `<li class="muted">${empty}</li>`}</ol>`
 }
 
-const yearOf = (r: Item) => (/^\d{4}-/.test(r.acceptDate) ? r.acceptDate.slice(0, 4) : '')
+const yearWord = () => (S.f.year ? ` ปี ${be(S.f.year)}` : 'ทั้งหมด')
 
-export function renderResults() {
-  renderChips()
-  const el = document.getElementById('results')
-  if (!el) return
-  const recs = visible()
-  const isRec = S.reg === 'record'
-  const noun = regInfo(S.reg).noun
-  if (!recs.length) {
-    const fresh = !S.status?.lastPull && !(isRec ? S.records : S.docs).length && !S.f.q && !S.f.from && !S.f.to
-    el.innerHTML = `
-      <div class="max-w-[560px] border-t border-stone-200 py-12">
-        <h2 class="h-serif m-0 mb-3 text-[22px] leading-[1.4]">${fresh ? 'ยังไม่มีข้อมูลในเครื่องนี้' : `ไม่พบ${noun}ที่ตรงกับตัวกรอง`}</h2>
-        <p class="m-0 mb-6 text-stone-600">${fresh
-          ? `ตั้งค่า Google Sheet ในหน้า “ตั้งค่า” แล้วกด “ซิงก์” หรือเริ่มบันทึก${noun}ใหม่ได้เลย`
-          : 'ลองล้างคำค้นหา ขยายช่วงวันที่ หรือเลือกปีอื่น'}</p>
-        ${fresh ? `<button type="button" class="btn btn-s" data-act="tab" data-v="settings">ไปที่ตั้งค่า</button>`
-                : `<button type="button" class="btn btn-s" data-act="clearFilters">ล้างตัวกรอง</button>`}
-      </div>`
+function recordBento(inYear: Rec[], weeks: number[]) {
+  const closed = inYear.filter((r) => r.state === 'ยุติ').length
+  const open = inYear.length - closed
+  const byState = states().filter((s) => s !== 'ยุติ').map((s) => [s, inYear.filter((r) => r.state === s).length] as const)
+  const other = open - byState.reduce((a, [, n]) => a + n, 0)
+  const segs: [string, number, string][] = [...byState.map(([s, n]): [string, number, string] => [s, n, stateColor(s)]),
+    ...(other ? [['อื่น ๆ', other, 'var(--t3)'] as [string, number, string]] : []), ['ยุติ', closed, stateColor('ยุติ')]]
+  const counts = new Map<string, number>()
+  for (const r of inYear) counts.set(r.district, (counts.get(r.district) ?? 0) + 1)
+  const order = lookup('District')
+  const dist = [...counts].sort((a, b) => b[1] - a[1] || (order.indexOf(a[0]) >>> 0) - (order.indexOf(b[0]) >>> 0))
+  return `
+    <div class="tile lead" style="--i:0">
+      <span class="l">เรื่องที่รับ${yearWord()}</span>
+      <span class="v">${nf(inYear.length)}</span>
+      <span class="d">${vsText(weeks[11], weeks[10], 'สัปดาห์นี้', 'สัปดาห์ก่อน')}</span>
+      <div class="lead-weeks">${weeksHTML(weeks, 'รับเรื่องรายสัปดาห์')}</div>
+      <div class="lead-bar" aria-hidden="true">${segs.map(([, n, c]) => (n ? `<span style="flex:${n};background:${c}"></span>` : '')).join('')}</div>
+      <div class="lead-legend">${segs.map(([s, n, c]) => `<span><i style="background:${c}"></i>${esc(s)} <b>${nf(n)}</b></span>`).join('')}</div>
+    </div>
+    ${shareTile('ยังไม่ยุติ', open, inYear.length, 'var(--st-prog)', 1)}
+    ${shareTile('ยุติแล้ว', closed, inYear.length, 'var(--st-done)', 2)}
+    <div class="tile wide" style="--i:3">
+      <div class="rank"><span class="l">เรื่องตามอำเภอ</span>${rankList(dist, 'ยังไม่มีเรื่อง')}</div>
+      ${pinBox(inYear)}
+    </div>`
+}
+
+function docBento(inYear: Doc[], weeks: number[]) {
+  const all = S.items[S.reg] ?? []
+  const now = new Date()
+  const ym = iso(now).slice(0, 7), lm = iso(new Date(now.getFullYear(), now.getMonth() - 1, 1)).slice(0, 7)
+  const thisMonth = all.filter((r) => r.acceptDate.startsWith(ym)).length
+  const lastMonth = all.filter((r) => r.acceptDate.startsWith(lm)).length
+  const counts = new Map<string, number>()
+  for (const r of inYear) counts.set(r.sender, (counts.get(r.sender) ?? 0) + 1)
+  const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 4)
+  let second: string
+  if (S.reg === 'report') {
+    // complaints of the year that already have a result letter
+    const answered = new Set((S.items.report ?? []).map((d) => d.ref).filter(Boolean))
+    const recs = (S.items.record ?? []).filter((r) => r.id && (!S.f.year || yearOf(r) === S.f.year))
+    const got = recs.filter((r) => answered.has(r.id)).length
+    const closedNo = recs.filter((r) => r.state === 'ยุติ' && !answered.has(r.id)).length
+    second = !S.items.record ? '<span class="l">เรื่องร้องเรียนที่ได้รับรายงานผล</span><span class="v">—</span>' : `
+      <span class="l">เรื่องร้องเรียนที่ได้รับรายงานผล</span>
+      <span class="v">${nf(got)}<small>จาก ${nf(recs.length)} เรื่อง</small></span>
+      <span class="d">ยุติแล้วแต่ยังไม่มีหนังสือ <b>${nf(closedNo)}</b> เรื่อง</span>`
+  } else {
+    const withAttach = inYear.filter((r) => r.ref).length
+    second = `<span class="l">มีสิ่งที่ส่งมาด้วย</span>
+      <span class="v">${nf(withAttach)}<small>จาก ${nf(inYear.length)} ฉบับ</small></span>
+      <span class="d">ไม่มีสิ่งที่ส่งมาด้วย <b>${nf(inYear.length - withAttach)}</b> ฉบับ</span>`
+  }
+  const pending = S.status?.pending ?? 0
+  const noId = all.filter((r) => !r.id).length
+  return `
+    <div class="tile lead" style="--i:0">
+      <span class="l">${esc(regInfo(S.reg).label)}ที่รับ${yearWord()}</span>
+      <span class="v">${nf(inYear.length)}<small>ฉบับ</small></span>
+      <span class="d" style="margin-top:8px">${vsText(thisMonth, lastMonth, 'เดือนนี้', 'เดือนก่อน')}</span>
+      <div class="lead-weeks">${weeksHTML(weeks, 'รับหนังสือรายสัปดาห์')}</div>
+    </div>
+    <div class="tile" style="--i:1">${second}</div>
+    <div class="tile" style="--i:2">
+      <span class="l">รอส่งขึ้นชีต</span>
+      <span class="v">${nf(pending)}<small>รายการ</small></span>
+      <span class="d">${noId ? `ยังไม่มีเลขที่ <b>${nf(noId)}</b> ฉบับ` : pending ? 'ทุกทะเบียนรวมกัน' : 'ส่งขึ้นชีตครบแล้ว'}</span>
+    </div>
+    <div class="tile wide" style="--i:3">
+      <div class="rank"><span class="l">ผู้ส่งบ่อยที่สุด</span>${rankList(top, 'ยังไม่มีหนังสือ')}</div>
+      ${pinBox(inYear)}
+    </div>`
+}
+
+function renderHead() {
+  const all = S.items[S.reg]
+  const f = S.f
+  $('title-year')!.textContent = f.year ? be(f.year) : 'ทุกปี'
+  const inYear = (all ?? []).filter((r: Item) => !f.year || yearOf(r) === f.year)
+  const weeks = weekly(all ?? [])
+  $('figs')!.innerHTML = !all ? '' : isRec() ? recordBento(inYear as Rec[], weeks) : docBento(inYear as Doc[], weeks)
+  renderYears(all ?? [])
+  if (isRec()) {
+    $('states')!.innerHTML = [['', 'ทั้งหมด', inYear.length] as const, ...states().map((s) => [s, s, (inYear as Rec[]).filter((r) => r.state === s).length] as const)]
+      .map(([v, l, n]) => `<button type="button" aria-pressed="${f.st === v}" data-act="pickState" data-v="${esc(v)}">${v ? `<span class="dot" style="background:${stateColor(v)}"></span>` : ''}${esc(l)}<span class="n">${nf(n)}</span></button>`).join('')
+  }
+  const opts = isRec()
+    ? [...new Set([...lookup('Type'), ...(all as Rec[] ?? []).map((r) => r.type).filter(Boolean)])]
+    : [...new Set((all as Doc[] ?? []).map((d) => d.sender).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'))
+  if (f.type && !opts.includes(f.type)) opts.unshift(f.type)
+  $('type')!.innerHTML = `<option value="">${isRec() ? 'ทุกประเภท' : 'ทุกผู้ส่ง'}</option>` +
+    opts.map((o) => `<option ${o === f.type ? 'selected' : ''}>${esc(o)}</option>`).join('')
+}
+
+/** Year switch: all years, or one year picked from a list (remembered while "all years" is on). */
+function renderYears(all: Item[]) {
+  const el = $('years')!
+  const on = !!S.f.year
+  if (document.activeElement?.id === 'year-pick') { // keep an open list open
+    el.querySelector('.yr-pick')!.classList.toggle('on', on)
+    el.querySelector('button')!.setAttribute('aria-pressed', String(!on))
     return
   }
-  const groups = new Map<string, Item[]>()
-  for (const r of recs) {
-    const y = yearOf(r)
-    if (!groups.has(y)) groups.set(y, [])
-    groups.get(y)!.push(r)
-  }
-  el.innerHTML = [...groups].map(([y, list]) => {
-    const n = S.shown[y] ?? PAGE
-    const open = isRec ? ` · ยังไม่ยุติ ${(list as Rec[]).filter((r) => r.state !== 'ยุติ').length.toLocaleString('th-TH')}` : ''
-    const render = (r: Item) => (isRec ? card(r as Rec) : docCard(r as Doc))
-    const head = isRec ? REC_HEAD : DOC_HEAD(S.reg as Doc['register'])
-    return `
-    <section aria-label="ปี ${y ? be(y) : 'ไม่ระบุ'}">
-      <div class="mb-6 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3 border-b border-stone-200 pb-3">
-        <h2 class="h-serif m-0 text-[clamp(48px,7vw,84px)] leading-none tracking-[-0.03em]">${y ? be(y) : 'ไม่ระบุปี'}</h2>
-        <p class="m-0 text-[13px] text-stone-600">${list.length.toLocaleString('th-TH')} ${noun}${open}${y ? ` · ค.ศ. ${y}` : ''}</p>
-      </div>
-      <div class="flex flex-col gap-2">
-        <div aria-hidden="true" class="hidden gap-x-6 px-5 pb-1 text-[12px] font-semibold uppercase tracking-[0.04em] text-stone-500 md:grid ${isRec ? REC_COLS : DOC_COLS}">
-          ${head.map((h) => `<span class="truncate">${h}</span>`).join('')}
-        </div>
-        ${list.slice(0, n).map(render).join('')}
-      </div>
-      ${list.length > n ? `<div class="mt-9 flex justify-center"><button type="button" class="btn btn-s" data-act="more" data-v="${y}">แสดงเพิ่ม (${(list.length - n).toLocaleString('th-TH')} ${noun})</button></div>` : ''}
-    </section>`
+  const years = [...new Set([String(new Date().getFullYear()), S.f.pickYear, ...all.map(yearOf).filter(Boolean)])].sort().reverse()
+  el.innerHTML = `<button type="button" aria-pressed="${!on}" data-act="allYears">ทุกปี</button>
+    <span class="yr-pick ${on ? 'on' : ''}"><select id="year-pick" data-on="year" aria-label="ปีที่แสดง" title="เลือกปี">${years.map((y) => `<option value="${y}" ${y === S.f.pickYear ? 'selected' : ''}>ปี ${be(y)}</option>`).join('')}</select>
+      ${icon('down')}</span>`
+}
+
+// ---- table -------------------------------------------------------------------------------
+
+export function renderTable() {
+  const cols = COLS[S.reg]
+  const f = S.f
+  $('cols')!.innerHTML = cols.map(([, , cls, w]) => `<col class="${cls === 'r' ? '' : cls}" ${w ? `style="width:${w}px"` : ''}>`).join('')
+  $('thead')!.innerHTML = cols.map(([k, l, cls]) => {
+    const on = f.sort === k
+    return `<th class="${cls}" ${on ? `aria-sort="${f.desc ? 'descending' : 'ascending'}"` : ''}>
+      <button type="button" data-act="sortBy" data-v="${k}">${l}${on ? icon(f.desc ? 'down' : 'up', 'arr') : ''}</button></th>`
   }).join('')
+  const noun = regInfo(S.reg).noun
+  const dirty = f.sort !== 'acceptDate' || !f.desc || !!(f.q || f.st || f.type || f.from || f.to)
+  ;($('clear-sort') as HTMLButtonElement).disabled = !dirty
+  if (!S.items[S.reg]) {
+    $('rows')!.innerHTML = `<tr><td colspan="${cols.length}" style="height:auto"><div class="empty-state">กำลังโหลด…</div></td></tr>`
+    $('foot-l')!.textContent = ''
+    $('more')!.innerHTML = ''
+    return
+  }
+  const list = visible()
+  if (!list.length) {
+    const fresh = !S.status?.lastPull && !S.items[S.reg]!.length
+    $('rows')!.innerHTML = `<tr><td colspan="${cols.length}" style="height:auto;white-space:normal"><div class="empty-state">
+      ${fresh
+        ? `<h3>ยังไม่มีข้อมูลในเครื่องนี้</h3><p style="margin:0 0 16px">ตั้งค่า Google Sheet ในหน้า “ตั้งค่า” แล้วกด “ซิงก์” หรือเริ่มบันทึก${noun}ใหม่ได้เลย</p>
+           <button type="button" class="btn btn-s" data-act="view" data-v="settings">ไปที่ตั้งค่า</button>`
+        : `<h3>ไม่พบ${noun}ที่ตรงกับตัวกรอง</h3><p style="margin:0 0 16px">ลองล้างคำค้นหา ขยายช่วงวันที่ หรือเลือกปีอื่น</p>
+           <button type="button" class="btn btn-s" data-act="clearFilters">ล้างตัวกรอง</button>`}</div></td></tr>`
+  } else {
+    $('rows')!.innerHTML = list.slice(0, S.limit).map((r) => (isRec() ? recordRow(r as Rec) : docRow(r as Doc))).join('')
+  }
+  $('more')!.innerHTML = list.length > S.limit
+    ? `<div class="show-more"><button type="button" class="btn btn-s" data-act="more">แสดงเพิ่ม (อีก ${nf(list.length - S.limit)} ${noun})</button></div>` : ''
+  $('foot-l')!.innerHTML = `<span class="num">${nf(list.length)}</span> ${noun}${list.length > S.limit ? ` · แสดง ${nf(S.limit)} แรก` : ''}`
 }
 
-/** Record rows: one complaint per line, the columns under REC_HEAD (stacked on narrow screens). */
-const REC_COLS = 'md:grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,9rem)_minmax(0,8rem)_minmax(0,8rem)_minmax(0,9.5rem)]'
-const REC_HEAD = ['เลขที่ / วันที่', 'เรื่อง', 'ผู้ร้อง', 'อำเภอ', 'เจ้าหน้าที่', 'สถานะ']
+const pinMark = (r: Item) => (r.pin ? `<span title="ปักหมุด: ${esc(r.pin)}">${icon('pin', 'pin-mark')}</span>` : '')
+const rowOpen = (r: Item) => `<tr tabindex="0" data-key="${esc(r.keyId)}" aria-selected="${S.sel === r.keyId}">`
+const dateCell = (d: string) => `<td class="col-date num">${esc(isISO(d) ? fmtDate(d) : d)}</td>`
 
-/** One column of a row; the label shows only when the row is stacked (no header row). */
-export const rowCell = (label: string, html: string) =>
-  `<span class="flex min-w-0 items-baseline gap-2 text-[13px] leading-normal md:block md:truncate">
-    <span class="w-20 shrink-0 text-stone-500 md:hidden">${label}</span><span class="min-w-0 truncate">${html || '—'}</span></span>`
-
-/** The shell shared by record and letter rows. */
-export const rowClass = 'card relative grid w-full cursor-pointer grid-cols-1 gap-x-6 gap-y-1.5 border border-stone-200 bg-stone-50 px-5 py-4 text-left text-stone-900 transition-colors hover:border-stone-300 hover:bg-stone-100 md:items-center'
-
-export const idCell = (id: string, date: string, pin: string) => `
-  <span class="flex items-baseline gap-3 md:flex-col md:gap-0.5">
-    <span class="text-[13px] font-semibold tabular-nums">${id ? esc(id) : '<span class="font-normal text-stone-400">รอเลขที่</span>'}</span>
-    <span class="text-[13px] text-stone-600">${esc(fmtDate(date))}</span>
-    ${pin ? `<span class="text-[11px] font-semibold uppercase tracking-[0.08em] text-stone-500" title="${esc(pin)}">ปักหมุด</span>` : ''}
-  </span>`
-
-function card(r: Rec) {
-  const st = stateLook(r.state)
-  const ty = styleFor(r.type, styles())
-  return `
-  <button type="button" class="${rowClass} ${REC_COLS}"
-    data-act="open" data-reg="record" data-v="${esc(r.keyId)}" aria-label="เรื่อง ${esc(r.id || 'ใหม่')} ${esc(r.reporter)}">
-    <span aria-hidden="true" class="absolute -right-px -top-px h-5 w-5 [clip-path:polygon(0_0,100%_0,100%_100%)]" style="background:${st.color}"></span>
-    ${idCell(r.id, r.acceptDate, r.pin)}
-    <span class="flex min-w-0 flex-col gap-1">
-      <span class="truncate text-[15px] leading-[1.5]" title="${esc(r.description)}">${esc(r.description)}</span>
-      <span class="flex min-w-0 items-center gap-2 text-[13px] text-stone-600">${typeIcon(ty.icon, ty.color)}<span class="truncate">${esc(r.type) || 'ไม่ระบุประเภท'}${r.subType ? ` · ${esc(r.subType)}` : ''}</span></span>
-    </span>
-    ${rowCell('ผู้ร้อง', esc(r.reporter))}${rowCell('อำเภอ', esc(r.district))}${rowCell('เจ้าหน้าที่', esc(r.officer))}
-    ${rowCell('สถานะ', `<span class="inline-flex items-center gap-1.5 pr-4"><span aria-hidden="true" class="h-2 w-2 shrink-0" style="background:${st.color}"></span>${esc(r.state) || '—'}</span>`)}
-  </button>`
+function recordRow(r: Rec) {
+  const open = r.state !== 'ยุติ'
+  const age = daysSince(r.acceptDate)
+  return `${rowOpen(r)}
+    <td>${stampNo(r.id)}</td>
+    ${dateCell(r.acceptDate)}
+    <td><div class="cell-2"><span class="topic">${pinMark(r)}${esc(r.topic || r.description)}</span><span class="sub">${esc([r.reporter, r.channel].filter(Boolean).join(' · '))}</span></div></td>
+    <td class="col-district">${r.district ? `<div class="cell-2"><span>${esc(r.district)}</span><span class="sub">${r.subDistrict ? `ต.${esc(r.subDistrict)}` : ''}</span></div>` : '<span class="muted">—</span>'}</td>
+    <td class="col-type"><div class="type-cell">${r.type ? typeIcon(r.type, 18) : ''}<div class="cell-2"><span>${esc(r.type || 'ไม่ระบุ')}</span><span class="sub">${esc(r.subType)}</span></div></div></td>
+    <td class="col-officer">${esc(shortName(r.officer))}</td>
+    <td class="r">${open && isISO(r.acceptDate) ? `<span class="age ${age > LATE ? 'late' : ''}">${nf(age)} วัน</span>` : '<span class="muted">—</span>'}</td>
+    <td>${stateTag(r.state)}</td>
+  </tr>`
 }
 
-// ---- conflicts banner -------------------------------------------------------------
+function docRow(d: Doc) {
+  let ref: string
+  if (S.reg === 'report') {
+    const src = d.ref ? S.items.record?.find((r) => r.id === d.ref) : undefined
+    ref = d.ref ? `<button type="button" class="ref-link" data-act="gotoRef" data-v="${esc(d.ref)}" title="${src ? esc(src.topic || src.description) : 'ไม่พบเรื่องนี้ในเครื่อง'}"><span class="stamp-no">${esc(d.ref)}</span></button>` : '<span class="muted">—</span>'
+  } else ref = d.ref ? esc(d.ref) : '<span class="muted">—</span>'
+  return `${rowOpen(d)}
+    <td>${stampNo(d.id)}</td>
+    ${dateCell(d.acceptDate)}
+    <td><div class="cell-2"><span class="topic">${pinMark(d)}${esc(d.topic || d.description)}</span><span class="sub">${esc(d.sender)}</span></div></td>
+    <td class="col-district"><div class="cell-2"><span class="mono" style="font-size:13px">${esc(d.bookNumber)}</span><span class="sub">${esc(fmtDate(d.bookDate))}</span></div></td>
+    <td class="${S.reg === 'extra-doc' ? 'col-type' : ''}">${ref}</td>
+    <td class="col-officer">${esc(shortName(d.officer))}</td>
+  </tr>`
+}
+
+/** Marks the open row without redrawing the table. */
+export function markSelected() {
+  for (const tr of document.querySelectorAll<HTMLElement>('#rows tr[data-key]'))
+    tr.setAttribute('aria-selected', String(tr.dataset.key === S.sel))
+}
+
+// ---- conflicts banner ----------------------------------------------------------------------
 
 export function renderConflicts() {
-  const el = document.getElementById('conflicts')
+  const el = $('conflicts')
   if (!el) return
   const cs = S.status?.conflicts ?? []
   el.innerHTML = cs.length ? `
-    <div role="alert" class="border border-red-200 bg-red-50 p-6">
-      <h2 class="m-0 text-[15px] font-semibold text-red-700">มี ${cs.length} รายการที่ส่งขึ้นชีตไม่ได้ เพราะมีคนแก้ไขพร้อมกัน</h2>
-      <p class="m-0 mt-1 text-[13px] text-stone-600">เลือกว่าจะใช้ข้อมูลในชีต (ทิ้งการแก้ไขของเครื่องนี้) หรือใช้ของเครื่องนี้เขียนทับชีต</p>
-      <ul class="m-0 mt-4 list-none p-0">
-        ${cs.map((c) => `
-        <li class="flex flex-wrap items-center gap-3 border-t border-red-200 py-3 text-[13px]">
-          <button type="button" class="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold underline" data-act="open" data-reg="${c.register}" data-v="${esc(c.keyId)}">${esc(regInfo(c.register).label)} ${esc(c.record.id || '(ใหม่)')} · ${esc('reporter' in c.record ? c.record.reporter : c.record.sender || c.record.description)}</button>
-          <span class="min-w-0 flex-1 text-stone-600">${esc(c.error)}</span>
-          <button type="button" class="btn btn-s px-4 py-2 text-[13px]" data-act="resolve" data-v="${c.outboxId}" data-keep="sheet">ใช้ข้อมูลในชีต</button>
-          <button type="button" class="btn btn-s px-4 py-2 text-[13px]" data-act="resolve" data-v="${c.outboxId}" data-keep="mine">ใช้ของเครื่องนี้</button>
-        </li>`).join('')}
-      </ul>
+    <div role="alert" class="conflicts">
+      <h2>มี ${nf(cs.length)} รายการที่ส่งขึ้นชีตไม่ได้ เพราะมีคนแก้ไขพร้อมกัน</h2>
+      <p>เลือกว่าจะใช้ข้อมูลในชีต (ทิ้งการแก้ไขของเครื่องนี้) หรือใช้ของเครื่องนี้เขียนทับชีต</p>
+      <ul>${cs.map((c) => `
+        <li><button type="button" class="linkbtn" data-act="open" data-reg="${c.register}" data-v="${esc(c.keyId)}">${esc(regInfo(c.register).label)} ${esc(c.record.id || '(ใหม่)')} · ${esc(c.record.topic || c.record.description)}</button>
+          <span class="what">${esc(c.error)}</span>
+          <button type="button" class="btn btn-s" data-act="resolve" data-v="${c.outboxId}" data-keep="sheet">ใช้ข้อมูลในชีต</button>
+          <button type="button" class="btn btn-s" data-act="resolve" data-v="${c.outboxId}" data-keep="mine">ใช้ของเครื่องนี้</button></li>`).join('')}</ul>
     </div>` : ''
-}
-
-// ---- drawer -----------------------------------------------------------------------
-
-const FIELDS: [keyof Rec, string][] = [
-  ['id', 'เลขที่'], ['acceptDate', 'วันที่รับเรื่อง'], ['receiveDate', 'วันที่ลงรับ'], ['channel', 'ช่องทาง'],
-  ['reporter', 'ผู้ร้อง'], ['contact', 'ติดต่อ'], ['address', 'ที่อยู่'], ['district', 'อำเภอ'],
-  ['type', 'ประเภท'], ['subType', 'ประเภทย่อย'], ['officer', 'เจ้าหน้าที่ผู้รับผิดชอบ'], ['remark', 'หมายเหตุ'], ['pin', 'ปักหมุด'],
-]
-
-const ACTIONS: Record<string, string> = { create: 'บันทึกเรื่อง', update: 'แก้ไข', delete: 'ลบ' }
-
-export function renderDrawer() {
-  const root = $('drawer')
-  const d = S.drawer
-  root.hidden = !d
-  if (!d) {
-    root.innerHTML = ''
-    return
-  }
-  const { noun, label } = regInfo(d.reg)
-  const heading = d.mode === 'new' ? `${label} · ${noun}ใหม่` : `${label} · เลขที่ ${esc(d.rec.id || '(รอเลขที่)')}`
-  const isRec = d.reg === 'record'
-  root.innerHTML = `
-  <div class="fixed inset-0 z-20 flex justify-end">
-    <button type="button" aria-label="ปิด" class="absolute inset-0 cursor-default border-0 bg-stone-900/30" data-act="closeDrawer"></button>
-    <aside aria-label="${heading}" class="relative flex h-full w-[min(600px,100%)] flex-col overflow-y-auto border-l border-stone-300 bg-stone-50">
-      <div class="sticky top-0 z-10 flex h-[72px] items-center justify-between gap-3 border-b border-stone-200 bg-stone-50 px-[clamp(24px,4vw,48px)]">
-        <span class="text-[13px] font-semibold tabular-nums">${heading}</span>
-        <button type="button" class="btn-g grid h-11 w-11 cursor-pointer place-items-center" aria-label="ปิด" data-act="closeDrawer">${svg(ICON.close, 18)}</button>
-      </div>
-      ${d.mode === 'view' ? (isRec ? viewBody(d) : docViewBody(d, historyBlock(d))) : isRec ? formBody(d) : docFormBody(d)}
-    </aside>
-  </div>`
-  if (d.mode !== 'view') (document.getElementById('f-description') as HTMLTextAreaElement | null)?.focus()
-}
-
-/** Who deleted the item and why: only deletes are logged. Empty for an item still in use. */
-function historyBlock(d: Drawer) {
-  if (!d.history.length) return ''
-  return `
-    <div class="border-t border-stone-200 pt-6">
-      <h3 class="m-0 mb-3 text-[15px] font-semibold">บันทึกการลบ</h3>
-      <ol class="m-0 list-none p-0">
-        ${d.history.map((h) => `
-        <li class="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3 border-b border-stone-200 py-3 text-[13px] leading-[1.6]">
-          <span class="tabular-nums text-stone-500">${esc(fmtDateTime(h.at))}</span>
-          <span><span class="block">${esc(ACTIONS[h.action] ?? h.action)}${h.reason && h.reason !== 'created' ? ` — ${esc(h.reason)}` : ''}</span>
-            <span class="text-stone-600">โดย ${esc(h.officer)}</span></span>
-        </li>`).join('')}</ol>
-    </div>`
-}
-
-function viewBody(d: Drawer) {
-  const r = d.rec as Rec
-  const st = stateLook(r.state)
-  const ty = styleFor(r.type, styles())
-  const deleted = !!r.deletedAt
-  return `
-  <div class="flex flex-1 flex-col gap-9 px-[clamp(24px,4vw,48px)] pb-12 pt-9">
-    <div class="flex flex-col gap-4">
-      <span class="self-start border px-3 py-1 text-[11px] font-semibold uppercase leading-[1.4] tracking-[0.08em] ${st.chip}">${esc(r.state || 'ไม่ระบุสถานะ')}</span>
-      <h2 class="h-serif m-0 whitespace-pre-wrap text-[22px] leading-normal tracking-[-0.01em]">${esc(r.description)}</h2>
-      ${deleted ? `<p class="m-0 text-[13px] font-semibold text-red-600">ลบแล้วเมื่อ ${esc(fmtDateTime(r.deletedAt!))}</p>` : ''}
-    </div>
-    ${fieldList(FIELDS.map(([k, label]) => {
-      let v = String(r[k] ?? '')
-      if (k === 'acceptDate' || k === 'receiveDate') v = v ? fmtDate(v) : ''
-      if (k === 'id' && !v) v = 'รอเลขที่ (กำหนดเมื่อส่งขึ้นชีต)'
-      const sub = styleFor(r.subType, subStyles())
-      const icon = !v ? '' : k === 'type' ? typeIcon(ty.icon, ty.color, 18) : k === 'subType' ? typeIcon(sub.icon, sub.color, 18) : ''
-      return [label, v ? `${icon}<span class="min-w-0">${esc(v)}</span>` : '']
-    }))}
-    ${historyBlock(d)}
-    ${deleted ? '' : `
-    <div class="mt-auto flex flex-wrap gap-3 border-t border-stone-200 pt-6">
-      <button type="button" class="btn btn-s" data-act="edit">แก้ไขเรื่อง</button>
-      <button type="button" class="btn btn-g ml-auto text-red-600" data-act="askDelete">ลบเรื่อง</button>
-    </div>`}
-  </div>`
-}
-
-/** <select> over a lookup list; keeps an existing value that isn't in the list. */
-function select(field: keyof Rec, label: string, kind: string, value: string, allowEmpty = true) {
-  const opts = kind === 'Officer' ? activeOfficers() : lookup(kind)
-  if (value && !opts.includes(value)) opts.unshift(value)
-  return `<div class="flex flex-col gap-2"><label for="f-${field}" class="label">${label}</label>
-    <select id="f-${field}" class="field" data-draft="${field}">
-      ${allowEmpty ? `<option value="">— ไม่ระบุ —</option>` : ''}
-      ${opts.map((o) => `<option value="${esc(o)}" ${o === value ? 'selected' : ''}>${esc(o)}</option>`).join('')}
-    </select></div>`
-}
-
-function input(field: keyof Rec, label: string, value: string, type = 'text', placeholder = '') {
-  return `<div class="flex flex-col gap-2"><label for="f-${field}" class="label">${label}</label>
-    <input id="f-${field}" type="${type}" class="field ${type === 'date' ? 'px-3' : ''}" value="${esc(value)}" data-draft="${field}" placeholder="${esc(placeholder)}"></div>`
-}
-
-function formBody(d: Drawer) {
-  const r = d.draft as Rec
-  return `
-  <form class="flex flex-1 flex-col gap-6 px-[clamp(24px,4vw,48px)] pb-12 pt-9" data-form="record" novalidate>
-    <h2 class="h-serif m-0 text-[22px] leading-[1.4]">${d.mode === 'new' ? 'บันทึกเรื่องใหม่' : 'แก้ไขเรื่อง'}</h2>
-    <div class="flex flex-col gap-2">
-      <label for="f-description" class="label">รายละเอียดเรื่อง</label>
-      <textarea id="f-description" class="field" rows="4" data-draft="description" placeholder="ผู้ร้องแจ้งเรื่องอะไร ที่ไหน">${esc(r.description)}</textarea>
-    </div>
-    <div class="grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))]">
-      ${input('acceptDate', 'วันที่รับเรื่อง', r.acceptDate, 'date')}
-      ${input('receiveDate', 'วันที่ลงรับ', r.receiveDate, 'date')}
-      ${input('reporter', 'ผู้ร้อง', r.reporter, 'text', 'ชื่อผู้แจ้งเรื่อง')}
-      ${input('contact', 'ติดต่อ', r.contact, 'text', 'เบอร์โทร / อีเมล')}
-      ${select('channel', 'ช่องทาง', 'Channel', r.channel)}
-      ${select('district', 'อำเภอ', 'District', r.district)}
-      ${select('type', 'ประเภท', 'Type', r.type)}
-      ${select('subType', 'ประเภทย่อย', 'SubType', r.subType)}
-      ${select('state', 'สถานะ', 'State', r.state)}
-      ${select('officer', 'เจ้าหน้าที่ผู้รับผิดชอบ', 'Officer', r.officer)}
-    </div>
-    ${input('address', 'ที่อยู่', r.address)}
-    <div class="flex flex-col gap-2">
-      <label for="f-remark" class="label">หมายเหตุ</label>
-      <textarea id="f-remark" class="field" rows="2" data-draft="remark">${esc(r.remark)}</textarea>
-    </div>
-    ${input('pin', 'ปักหมุด (ติดตามเป็นพิเศษ)', r.pin, 'text', 'เว้นว่างถ้าไม่ต้องติดตาม')}
-    ${d.error ? `<p role="alert" class="m-0 text-[13px] text-red-600">${esc(d.error)}</p>` : ''}
-    <div class="mt-auto flex flex-wrap gap-3 border-t border-stone-200 pt-6">
-      <button type="submit" class="btn btn-p">${d.mode === 'new' ? 'บันทึกเรื่อง' : 'บันทึกการแก้ไข'}</button>
-      <button type="button" class="btn btn-s" data-act="cancelEdit">ยกเลิก</button>
-    </div>
-  </form>`
-}
-
-// ---- officer + reason dialog ------------------------------------------------------
-
-export function renderDialog() {
-  const root = $('dialog')
-  const g = S.dialog
-  root.hidden = !g
-  if (!g) {
-    root.innerHTML = ''
-    return
-  }
-  const officers = activeOfficers()
-  const noun = regInfo(S.drawer?.reg ?? 'record').noun
-  const title = { create: `บันทึก${noun}ใหม่`, update: 'บันทึกการแก้ไข', delete: `ลบ${noun}นี้` }[g.kind]
-  const body = {
-    create: 'เลือกเจ้าหน้าที่ผู้บันทึก',
-    update: 'การแก้ไขทุกครั้งต้องระบุผู้แก้ไขและเหตุผล',
-    delete: `${noun}จะถูกทำเครื่องหมายว่าลบในชีต (ไม่ลบแถวทิ้ง) พร้อมบันทึกผู้ลบและเหตุผลไว้ในแท็บ log`,
-  }[g.kind]
-  const needReason = g.kind !== 'create'
-  root.innerHTML = `
-  <div class="fixed inset-0 z-30 grid place-items-center p-6">
-    <div aria-hidden="true" class="absolute inset-0 bg-stone-900/40"></div>
-    <form role="dialog" aria-modal="true" aria-labelledby="cf-title" data-form="confirm" novalidate
-      class="relative flex w-[min(520px,100%)] flex-col gap-6 border border-stone-300 bg-stone-50 p-[clamp(24px,4vw,36px)]">
-      <div>
-        <h2 id="cf-title" class="h-serif m-0 text-[22px] leading-[1.4]">${title}</h2>
-        <p class="m-0 mt-2 text-stone-600">${body}</p>
-      </div>
-      <div class="flex flex-col gap-2">
-        <label for="cf-officer" class="label">${g.kind === 'delete' ? 'เจ้าหน้าที่ผู้ลบ' : g.kind === 'update' ? 'เจ้าหน้าที่ผู้แก้ไข' : 'เจ้าหน้าที่ผู้บันทึก'}</label>
-        ${officers.length
-          ? `<select id="cf-officer" class="field" data-dlg="officer">
-               <option value="">เลือกเจ้าหน้าที่</option>
-               ${officers.map((o) => `<option value="${esc(o)}" ${o === g.officer ? 'selected' : ''}>${esc(o)}</option>`).join('')}
-             </select>`
-          : `<input id="cf-officer" class="field" data-dlg="officer" value="${esc(g.officer)}" placeholder="ชื่อเจ้าหน้าที่ (รายชื่อจะมาจากชีตหลังซิงก์)">`}
-      </div>
-      <div class="flex flex-col gap-2">
-        <label for="cf-reason" class="label">เหตุผล${needReason ? '' : ' (ไม่บังคับ)'}</label>
-        <textarea id="cf-reason" class="field" rows="3" data-dlg="reason"
-          placeholder="${g.kind === 'delete' ? 'เช่น บันทึกซ้ำกับเรื่องเลขที่ …' : 'เช่น ปรับสถานะหลังได้รับรายงานผล'}">${esc(g.reason)}</textarea>
-        <span class="text-[13px] leading-normal text-stone-500">บันทึกพร้อมชื่อเจ้าหน้าที่ในแท็บประวัติ (log) ของชีต</span>
-      </div>
-      ${g.error ? `<p role="alert" class="m-0 text-[13px] text-red-600">${esc(g.error)}</p>` : ''}
-      <div class="flex flex-wrap justify-end gap-3">
-        <button type="button" class="btn btn-s" data-act="closeDialog">ยกเลิก</button>
-        <button type="submit" class="btn ${g.kind === 'delete' ? 'btn-d' : 'btn-p'}" ${g.saving ? 'disabled' : ''}>
-          ${g.kind === 'delete' ? `ลบ${noun}` : 'บันทึก'}</button>
-      </div>
-    </form>
-  </div>`
-  ;(document.getElementById('cf-officer') as HTMLElement | null)?.focus()
 }

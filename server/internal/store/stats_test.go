@@ -8,7 +8,7 @@ import (
 func TestComputeStats(t *testing.T) {
 	db := testDB(t)
 	ctx := context.Background()
-	for _, l := range []Lookup{{"Officer", "ก", false}, {"Officer", "ข", true}, {"Type", "ที่ดิน", false}, {"Type", "หนี้สิน", false}} {
+	for _, l := range []Lookup{{Kind: "Officer", Value: "ก"}, {Kind: "Officer", Value: "ข", Hidden: true}, {Kind: "Type", Value: "ที่ดิน"}, {Kind: "Type", Value: "หนี้สิน"}} {
 		if _, err := db.Exec("INSERT INTO lookups (kind, value, hidden) VALUES (?, ?, ?)", l.Kind, l.Value, l.Hidden); err != nil {
 			t.Fatal(err)
 		}
@@ -65,6 +65,20 @@ func TestComputeStats(t *testing.T) {
 	ranged, _ := ComputeStats(ctx, db, StatsQuery{Year: "2026", From: "2025-12-01", To: "2026-01-31"})
 	if ranged.Total != 3 || ranged.Months[11].Total != 1 || ranged.Months[0].Total != 2 || len(ranged.Years) != 2 {
 		t.Errorf("ranged stats = %+v", ranged)
+	}
+
+	// Only: count just the ticked values, in the year bars too; "" matches an empty field.
+	only, _ := ComputeStats(ctx, db, StatsQuery{Year: "2026", Only: map[string][]string{"type": {"ที่ดิน"}, "state": {StateClosed, StateWaiting}}})
+	if only.Total != 1 || only.Closed != 1 || len(only.Years) != 2 || only.Years[0].Total != 1 {
+		t.Errorf("only stats = %+v", only)
+	}
+	blank, _ := ComputeStats(ctx, db, StatsQuery{Year: "2026", Only: map[string][]string{"channel": {""}, "type": {}}})
+	if blank.Total != 0 {
+		t.Errorf("an empty value list must match nothing, got %d", blank.Total)
+	}
+	noCh, _ := ComputeStats(ctx, db, StatsQuery{Year: "2026", Only: map[string][]string{"channel": {""}}})
+	if noCh.Total != 3 {
+		t.Errorf(`channel "" should match the unset channels, got %d`, noCh.Total)
 	}
 
 	// An officer switched off in Settings leaves the officer stats too.

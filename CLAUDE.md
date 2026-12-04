@@ -22,8 +22,11 @@ When smoke-testing with curl from Git Bash on Windows, send Thai JSON from a UTF
 Done: the scaffold, record CRUD with the change log, the `report` and `extra-doc` registers, Google Sheets sync (`server/internal/syncer`) over a service account or the Apps Script web app (`appscript/`), the Ledger, Statistics and Settings screens, automatic sync, and CSV/PDF export. The sync has only been tested against the in-memory fake (`sheets/fake.go`) and an httptest stand-in for the web app, not a real sheet or deployment. Design inputs:
 
 - `ARCHITECTURE.md` — the spec: goals, features, tech stack. Treat it as the source of truth.
-- `complain tracker desktop app.html` — the "Ledger" UI prototype (local only, git-ignored: a bundled file whose contents can't be checked for real data). It is a bundled single file with 4 embedded pages: Ledger, Statistics, Settings and a Type-icon picker. It is the visual and UX reference.
-- `DESIGN.md` — the "ThoughtStream" blog design system. It is unrelated to this app and is only a placeholder. Do not follow it. Follow the Ledger prototype instead.
+- `complain tracker desktop app.html` — the original "Ledger" UI prototype (local only, git-ignored). It defined the screens and UX; the visual style has since moved on (see "Visual style" below).
+- `ux-concept/` — the standalone UX concept (mock data) that the current frontend was ported from.
+- `DESIGN.md` — the "ThoughtStream" blog design system. It is unrelated to this app and is only a placeholder. Do not follow it.
+
+Visual style (`web/src/style.css`, plain CSS with custom properties; no Tailwind): ink-tinted neutrals (`--t1…--t3`, `--line`), one accent `--ink` for primary actions and selection, state colours `--st-done/--st-prog/--st-wait`. Sarabun for text, IBM Plex Mono (`@fontsource`) for figures, and every เลขที่ in a stamped box (`stampNo`). A light collapsible sidebar (`.app.side-off`, `[` key), white rounded cards on a soft canvas, a table ledger, and a detail side panel (`.main.has-panel`) whose header is a paper receiving stamp (`assets/garuda.png` with the SVG `#ink` filter from `SPRITE`). Icons are Lucide symbols in `SPRITE` (`icon(id)`).
 
 ## What the app is
 
@@ -31,7 +34,7 @@ A serverless desktop app (Tauri) that replaces a Google Apps Script. It handles 
 
 ## Architecture
 
-Layout: `server/` (Go module), `web/` (Vite + TS + Tailwind v4), `src-tauri/` (Rust shell), `scripts/build-sidecar.mjs`.
+Layout: `server/` (Go module), `web/` (Vite + TS, plain CSS), `src-tauri/` (Rust shell), `scripts/build-sidecar.mjs`.
 
 How the shell starts the backend (`src-tauri/src/lib.rs`):
 1. Setup spawns the `drt-server` sidecar with `-db <app_data_dir>/drt.db -token <uuid>`.
@@ -47,12 +50,12 @@ Go middleware order is `cors → auth`. The token header triggers a CORS preflig
 ### Record API (local; nothing reaches the sheet until sync pushes the outbox)
 
 - `GET /records?year=&from=&to=&q=&sort=&order=desc&deleted=1` — dates are `YYYY-MM-DD`. `sort` must be one of the keys in `sortColumns`, and any other value falls back to `acceptDate`. Ties sort by ID (year, then number) in the same direction, and items still waiting for an ID count as newest (`orderBy`).
-- `POST /records/export.csv` and `POST /docs/:register/export.csv` take the same query (plus repeated `type=` for the type chips). They write a UTF-8-BOM CSV into the user's Downloads folder (`export/`) and return `{path, rows}`; the desktop window has no download UI of its own.
+- `POST /records/export.csv` and `POST /docs/:register/export.csv` take the same query (plus repeated `type=` and `state=` for records, `sender=` for letters: the ledger's client-side filters, applied by `keepIf`). They write a UTF-8-BOM CSV into the user's Downloads folder (`export/`) and return `{path, rows}`; the desktop window has no download UI of its own.
 - `GET /records/:keyId` returns `{record, history}`.
 - `POST /records` takes `{record, officer}`. `PUT /records/:keyId` takes `{record, officer, reason}`. `DELETE /records/:keyId` takes `{rev, officer, reason}` and soft-deletes.
-- `GET /lookups` returns the lookup lists (empty until sync fills them). `PUT /lookups/:kind {values}` replaces the `Type`, `SubType` or `Officer` list (Settings' list editors, `store/lookups.go`); it is marked edited, the next push writes that column of the `database` tab (`pushLists`, header found in row 1), and pulls keep the local list until then. An officer keeps its `OfficerHidden` flag by name, and the push rewrites `OfficerHidden` row-aligned with `Officer`. Renaming doesn't touch existing records.
+- `GET /lookups` returns the lookup lists (empty until sync fills them). `PUT /lookups/:kind {values}` replaces the `Type`, `SubType` or `Officer` list (Settings' list editors, `store/lookups.go`); it is marked edited, the next push writes that column of the `database` tab (`pushLists`, header found in row 1), and pulls keep the local list until then. An officer keeps its `OfficerHidden` flag by name, and the push rewrites `OfficerHidden` row-aligned with `Officer`. Renaming doesn't touch existing records. `SubDistrict` lookups (ตำบล) carry their อำเภอ in `parent`; they live in their own `subdistricts` table keyed on (district, name), because a ตำบล name can repeat across อำเภอ (บางระกำ, ดอนตูม).
 - Letter registers (`report` = หนังสือรายงานผล, `extra-doc` = หนังสือเข้าอื่น) share one `docs` table (column `register`) and the same shape of API under `/docs/:register` (list, `/years`, `/:keyId` GET/PUT/DELETE). Code lives in `store/docs.go`; the outbox row carries the register.
-- `GET /stats?year=&district=&from=&to=` returns the aggregates for the Statistics screen (`store/stats.go`). A `from`/`to` date range replaces the year (months of different years add up). Officers hidden in the sheet (`OfficerHidden`) or switched off in Settings (`inactiveOfficers`) are left out of the officer breakdown; their records still count in the totals.
+- `GET /stats?year=&district=&from=&to=` returns the aggregates for the Statistics screen (`store/stats.go`). A `from`/`to` date range replaces the year (months of different years add up). `geo` counts records per ตำบล label, in total and per type, for the map. Repeated `only.<field>=v` (fields in `store.OnlyColumns`: type, subType, district, subDistrict, channel, state, officer; `v` empty = not filled in; a subDistrict value is `store.SubDistrictLabel`, "ตำบล · อำเภอ", the same name `subDistricts` counts use) counts only records with one of those values; the PDF dialog's value pickers (`PDF_FILTERS` in `stats.ts`) use it to refetch narrowed figures before printing. Officers hidden in the sheet (`OfficerHidden`) or switched off in Settings (`inactiveOfficers`) are left out of the officer breakdown; their records still count in the totals.
 - Errors: 400 for invalid input, 404 for not found or already deleted, 409 when the rev is stale.
 
 Invariants that sync code must keep:
@@ -66,9 +69,9 @@ SQLite uses `modernc.org/sqlite` (pure Go, no cgo), one connection. The schema l
 ### Sync and settings API (`server/internal/api/sync.go`)
 
 - `GET/PUT /settings` (connection `service`|`script`, sheet URL, web-app URL, tab names, pull interval, type colours/icons). An empty `reportTab`/`extraDocTab` means that register is not synced (its outbox items stay queued). `PUT /settings/key` takes the raw service-account JSON; `PUT /settings/script-token {token}` stores the web-app token (DPAPI, secret `script_token`).
-- Apps Script mode: `sheets/script.go` implements the same `Client` by POSTing `{token, op, ...}` to `appscript/Code.gs`, which only proxies the advanced Sheets service (batchGet, batchUpdate, append, ensureTab, title). All sync logic stays in Go. After editing `Code.gs` it must be redeployed as a new version (see `appscript/README.md`).
-- `GET /sync/status`, `POST /sync/test`, `POST /sync/pull`, `POST /sync/push` (push then pull), `POST /sync/conflicts/:id/resolve {keep: "sheet"|"mine"}`.
-- Sync errors carry a `code` (`not_configured`, `sheet_locked`, `sync_running`, `no_access`, `bad_token`, `script_setup`, `key_column`). `web/src/api.ts` maps each code to Thai text, so add a new code in both places.
+- Apps Script mode: `sheets/script.go` implements the same `Client` by POSTing `{token, op, ...}` to `appscript/Code.gs`, which only proxies the advanced Sheets service (batchGet, batchUpdate, append, ensureTab, ensureGrid, title). All sync logic stays in Go. After editing `Code.gs` it must be redeployed as a new version (see `appscript/README.md`).
+- `GET /sync/status`, `POST /sync/test`, `POST /sync/pull`, `POST /sync/push` (push then pull), `POST /sync/conflicts/:id/resolve {keep: "sheet"|"mine"}`. `POST /sync/copy {limit}` (Settings, "move to a new sheet") queues the newest `limit` live items of each register (0 = all) as creates into tabs that have no data rows (`store.QueueCopy`, `Syncer.CopyToSheet`), then pushes and pulls; copied items keep their IDs (push reserves them before allocating), tabs with data are skipped, and local items left out drop on that pull.
+- Sync errors carry a `code` (`not_configured`, `sheet_locked`, `sync_running`, `no_access`, `bad_token`, `script_setup`, `script_old`, `key_column`; `script_old` = a deployed Code.gs without an op the app calls). `web/src/api.ts` maps each code to Thai text, so add a new code in both places.
 
 Backend layout:
 
@@ -82,7 +85,7 @@ Go sidecar (Gin)
    └─ export/  CSV files (PDF is printed by the frontend)
 ```
 
-Frontend (`web/src`): plain TypeScript, no framework. Each screen is a `render*` function that rebuilds its HTML from the global state `S` (`state.ts`): `ledger.ts` (one item per full-width row, `rowClass`/`rowCell`, with column headings; `docs.ts` for letter rows/forms), `stats.ts` (hand-made SVG/div charts) and `settings.ts`. The PDF report is `printReport` in `stats.ts`, rendered into `#print` and printed with `window.print()`; the `@media print` / `@page` rules in `style.css` set A4 portrait and keep each `.pfig` on one page. Events are delegated in `main.ts` through `data-act`, `data-on`, `data-draft`, `data-dlg`, `data-set`, `data-file` and `data-token` attributes. Escape every value with `esc()` (`ui.ts`). Dates are shown in the Buddhist-era calendar (`be()`, `fmtDate`).
+Frontend (`web/src`): plain TypeScript, no framework. Each screen is a `render*` function that rebuilds its HTML from the global state `S` (`state.ts`): `ledger.ts` (all three registers: bento overview, toolbar and a sortable table; `renderLedger` builds the skeleton once per visit and `renderResults` redraws rows, so search keeps focus; filtering and sorting run on the client in `visible()` over the whole list), `panel.ts` (the detail/edit side panel, its forms, `validate()` and the delete dialog), `stats.ts` (hand-made SVG/div charts, the PDF dialog, and the "แผนที่" page: a ตำบล or อำเภอ shade map per type from `/stats`' `geo` counts, drawn from `geo.ts` + `assets/geo-shapes.json`, shapes traced from the province's ตำบล map and keyed "ตำบล · อำเภอ") and `settings.ts` (TOC, connection card, list editors with a sticky save bar). The PDF report is `printReport` in `stats.ts`, rendered into `#print` and printed with `window.print()`; the `@media print` / `@page` rules in `style.css` set A4 portrait and keep each `.pfig` on one page. Events are delegated in `main.ts` through `data-act`, `data-on`, `data-draft`, `data-dlg`, `data-set`, `data-list`, `data-lq`, `data-officer`, `data-file`, `data-token`, `data-pdf` and `data-pdf-only` attributes. Keyboard: 1–3 registers, 4 statistics, 5 settings, `[` menu; in a ledger `/` search, N new, ↑↓ move, Enter open, Esc close. Escape every value with `esc()` (`ui.ts`). Dates are shown in the Buddhist-era calendar (`be()`, `fmtDate`).
 
 Decisions already made:
 - The Go backend runs as a Tauri sidecar.
@@ -105,6 +108,7 @@ How `syncer` implements these:
 - Pull upserts by KeyID but skips any record that still has outbox items. It drops local rows that are missing from the sheet, and it refuses to apply a read that returns no rows.
 - Push takes the `_sync_lock` tab lock (A2:B2 holds the device and expiry). It writes the lock, waits `LockWait`, then re-reads it to confirm. The lock has a 60 s TTL.
 - Push then re-reads the sheet rows and sends all changes in one `BatchUpdate`.
+- Sheets rejects writes past a tab's grid (a fresh template copy can be A–AC wide and 1000 rows tall). `growFor` calls `Client.EnsureGrid` before header fixes, new rows and list columns, never on a sync with nothing new.
 - Column AF (WrittenBy) holds `device:outboxID`. A retry after a crash finds its own marker and does not report a conflict.
 - New IDs keep the existing format (for example `0001/2569`) and count up per year.
 - A record's change-log rows are appended to the `log` tab only once that record has nothing left in the outbox.
@@ -115,19 +119,19 @@ How `syncer` implements these:
 Template: "Redesign [Template] DRT-Record" in the owner's Google Drive (its file id is kept out of the repo).
 
 - The header row of each synced tab is found by scanning the first 12 rows for `KeyID`, `ID` in A–B (`findLayouts`); the template has it on row 5 for `record`.
-- `report` / `extra-doc` tabs: A–J are KeyID, ID, AcceptDate, BookDate, Sender, BookNumber, Description, Ref, Officer, Pin; the app's columns are L Rev, M DeletedAt, N WrittenBy. This column order is an assumption not yet checked against the real tabs.
-- `record` tab: columns A–Q are the app's data: KeyID, ID, Key, AcceptDate, ReceiveDate, Channel, Reporter, Adress (sic), Contact, Description, District, Type, SubType, State, Officer, Remark, Pin.
+- `report` / `extra-doc` tabs: A–J are KeyID, ID, AcceptDate, BookDate, Sender, BookNumber, Description, Ref, Officer, Pin; K is Topic (added by the app; `ensureLayout` writes the header if blank); the app's columns are L Rev, M DeletedAt, N WrittenBy. This column order is an assumption not yet checked against the real tabs.
+- `record` tab: columns A–Q are the app's data: KeyID, ID, Key, AcceptDate, ReceiveDate, Channel, Reporter, Adress (sic), Contact, Description, District, Type, SubType, State, Officer, Remark, Pin; R is Topic (หัวข้อ, a short headline added by the app; `ensureLayout` writes the header if blank). Every ledger shows Topic as its own column.
 - `KeyID` is the unique key. `ID` can repeat, so never key on `ID`.
 - Column A (KeyID) is computed by an array formula in the header cell (e.g. `R20260974` for 0974/2569), in `record`, `report` and `extra-doc`. Push never writes column A: any value typed under the formula blocks it (`#REF!`), every KeyID goes blank, and a pull would then drop those records. A new row is written from column B, then A is read back and the local record, its change_log and outbox rows are re-keyed from the temporary UUID to the sheet's KeyID (the UUID is written only if A stays blank, i.e. the tab has no formula). A row with an ID but no KeyID, or a `#…` header, stops sync with `ErrKeyColumn` (code `key_column`). Crash retries find their row by the WrittenBy marker.
 - Columns S–AC (Month, Year, IsClosed, IsOpen, DaysOpen, DupMOI, Issues and others) are sheet formulas. The app computes them itself and never writes them.
-- The app adds three columns after them: AD Rev, AE DeletedAt and AF WrittenBy (`syncer/layout.go`). It also creates a `log` tab (header `logHeader`) and a `_sync_lock` tab if they are missing.
+- The app adds three columns after them: AD Rev, AE DeletedAt and AF WrittenBy (`syncer/layout.go`). After those come the register's extra data columns (`register.extra`), kept past the formulas so nothing moves: `record` has AG SubDistrict (ตำบล). `ensureLayout` writes a blank extra header, and stops sync if the column is already headed with something else. It also creates a `log` tab (header `logHeader`) and a `_sync_lock` tab if they are missing.
 - The `statistics`, `statistic-district`, `stat-each-year` and `stat-all-district` tabs are old Apps Script outputs. Recompute them from SQLite and do not sync them. Use `stat-each-year` only to check results, for example 2026: 966 total, 437 closed.
-- `database` tab: the lookup lists for Type, SubType, Channel, District, State, Officer and Year. Officers in the `OfficerHidden` column are excluded from statistics.
+- `database` tab: the lookup lists for Type, SubType, Channel, District, SubDistrict, State, Officer and Year. Officers in the `OfficerHidden` column are excluded from statistics. `SubDistrictOf` holds each ตำบล's อำเภอ, row-aligned with `SubDistrict`. When the tab has no `SubDistrict` column, `ensureLayout` appends both columns filled with the 106 ตำบล of Nakhon Pathom (`syncer/subdistricts.go`); after that the sheet's list is used as is.
 - The closed state is `ยุติ`. Other states include `รอรับเรื่อง` and `ระหว่างดำเนินการ`.
 
 ## Feature requirements to keep in mind
 
-- Record list: cards grouped by year, current year by default. State is shown as a colour in the card's top-right corner. Click a card for the detail view. Search, date range, sort per column, asc/desc.
+- Record list: a table, current year by default (or all years). State is shown as a coloured pill. Click a row for the detail panel. Search, date range, sort per column, asc/desc.
 - Statistics: monthly and yearly vertical bars, trend per problem type, type × district heatmap, horizontal bars for every stat.
 - Export: A4 portrait PDF with checkbox selection of stats. No figure may split across pages, and the export date goes in the top-right. Also export CSV.
 - Settings: sheet URL, type name/colour/icon, officer names, pull interval.

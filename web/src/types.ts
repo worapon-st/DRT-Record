@@ -12,12 +12,14 @@ export type Rec = {
   contact: string
   description: string
   district: string
+  subDistrict: string // ตำบล (sheet column AG)
   type: string
   subType: string
   state: string
   officer: string
   remark: string
   pin: string
+  topic: string // short headline (sheet column R)
   rev: number
   updatedAt: string
   deletedAt?: string
@@ -38,6 +40,7 @@ export type Doc = {
   ref: string // RootNumber in `report`, Attach in `extra-doc`
   officer: string
   pin: string
+  topic: string // short headline (sheet column K)
   rev: number
   updatedAt: string
   deletedAt?: string
@@ -46,7 +49,8 @@ export type Doc = {
 export type Item = Rec | Doc
 
 export type LogEntry ={ id: number; keyId: string; action: string; officer: string; reason: string; at: string }
-export type Lookup = { kind: string; value: string; hidden: boolean }
+/** parent: a SubDistrict's อำเภอ (a ตำบล name can repeat across อำเภอ). */
+export type Lookup = { kind: string; value: string; hidden: boolean; parent?: string }
 export type YearCount = { year: string; count: number }
 export type TypeStyle = { color: string; icon: string }
 
@@ -100,8 +104,11 @@ export type Stats = {
   types: Count[]
   subTypes: Count[]
   districts: Count[]
+  subDistricts: Count[] // named "ตำบล · อำเภอ"
   channels: Count[]
   officers: Count[]
   typeMonths: { name: string; months: number[] }[]
   heat: { types: string[]; districts: string[]; counts: number[][] }
+  /** Records per ตำบล ("ตำบล · อำเภอ"), in total and per type; records without a ตำบล are left out. */
+  geo: { all: Record<string, number>; byType: Record<string, Record<string, number>> }
 }

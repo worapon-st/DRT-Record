@@ -20,6 +20,7 @@ function getBackend(): Promise<Backend> {
 const CODE_MSG: Record<string, string> = {
   not_configured: 'ยังไม่ได้ตั้งค่าการเชื่อมต่อชีต — ตั้งค่าเว็บแอป Apps Script หรือบัญชีบริการในหน้าตั้งค่าก่อน',
   script_setup: 'เว็บแอป Apps Script ยังติดตั้งไม่ครบ — ใส่ DRT_TOKEN ใน Script properties และเพิ่มบริการ Google Sheets API',
+  script_old: 'เว็บแอป Apps Script เป็นรุ่นเก่า — วางโค้ด appscript/Code.gs ชุดใหม่แทนของเดิม แล้ว Deploy → Manage deployments → แก้ไข → Version: New version',
   bad_token: 'เว็บแอปไม่รับรหัสเชื่อมต่อ — รหัสในโปรแกรมต้องตรงกับค่า DRT_TOKEN ใน Script properties ทุกตัวอักษร วางรหัสเดียวกันแล้วกด “บันทึกรหัส” อีกครั้ง',
   sheet_locked: 'มีเครื่องอื่นกำลังส่งข้อมูลอยู่ ลองใหม่ในอีกสักครู่',
   key_column: 'คอลัมน์ KeyID (A) ในชีตไม่ถูกเติมโดยสูตร — มีค่าพิมพ์ไว้ในคอลัมน์ A ใต้หัวตารางจนสูตรขึ้น #REF! ลบค่านั้นออกแล้วซิงก์ใหม่ (หยุดซิงก์ไว้ก่อนเพื่อไม่ให้ข้อมูลในเครื่องหาย)',
@@ -38,6 +39,9 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { base, token } = await getBackend()
+  // A plain browser tab on the Vite server has no backend: without this, Vite answers with
+  // index.html and the error reads `Unexpected token '<'`.
+  if (!base) throw new ApiError(0, 'หน้านี้เปิดในเบราว์เซอร์ ไม่ใช่หน้าต่างโปรแกรม — ใช้หน้าต่างที่ `npm run dev` เปิดให้ หรือตั้ง VITE_API_BASE ให้ชี้ไปที่เซิร์ฟเวอร์ที่รันเอง')
   const res = await fetch(base + path, {
     ...init,
     headers: { 'Content-Type': 'application/json', 'X-DRT-Token': token, ...init.headers },

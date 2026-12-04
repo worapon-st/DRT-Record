@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 // States the statistics split out (the sheet's Closed / InProgress / Waiting columns).
@@ -38,6 +39,13 @@ type Series struct {
 	Months [12]int `json:"months"`
 }
 
+// Geo feeds the statistics map: records per ตำบล ("ตำบล · อำเภอ", SubDistrictLabel), in
+// total and per type ("" = no type). Records without a ตำบล are left out.
+type Geo struct {
+	All    map[string]int            `json:"all"`
+	ByType map[string]map[string]int `json:"byType"`
+}
+
 type Heat struct {
 	Types     []string `json:"types"`
 	Districts []string `json:"districts"`
@@ -61,10 +69,13 @@ type Stats struct {
 	Types      []Count       `json:"types"`
 	SubTypes   []Count       `json:"subTypes"`
 	Districts  []Count       `json:"districts"`
-	Channels   []Count       `json:"channels"`
-	Officers   []Count       `json:"officers"` // officers hidden in the sheet or switched off here are left out
-	TypeMonths []Series      `json:"typeMonths"`
-	Heat       Heat          `json:"heat"`
+	// SubDistricts are named "ตำบล · อำเภอ" (SubDistrictLabel): a ตำบล name can repeat across อำเภอ.
+	SubDistricts []Count  `json:"subDistricts"`
+	Channels     []Count  `json:"channels"`
+	Officers     []Count  `json:"officers"` // officers hidden in the sheet or switched off here are left out
+	TypeMonths   []Series `json:"typeMonths"`
+	Heat         Heat     `json:"heat"`
+	Geo          Geo      `json:"geo"`
 }
 
 type counter map[string]*Count
@@ -116,6 +127,9 @@ func lookupValues(ctx context.Context, db *sql.DB) (map[string][]string, map[str
 	hidden := map[string]bool{}
 	for _, l := range ls {
 		vals[l.Kind] = append(vals[l.Kind], l.Value)
+		if l.Kind == "SubDistrict" {
+			vals["SubDistrictLabel"] = append(vals["SubDistrictLabel"], SubDistrictLabel(l.Value, l.Parent))
+		}
 		if l.Kind == "Officer" && l.Hidden {
 			hidden[l.Value] = true
 		}
@@ -124,9 +138,50 @@ func lookupValues(ctx context.Context, db *sql.DB) (map[string][]string, map[str
 }
 
 // StatsQuery picks the records counted: one year, or a date range (either end may be
-// open), optionally one district.
+// open), optionally one district. Only narrows further: for each field named (a key of
+// OnlyColumns), a record counts only if its value is in the list ("" = not filled in).
 type StatsQuery struct {
 	Year, District, From, To string
+	Only                     map[string][]string
+}
+
+// OnlyColumns are the drop-down fields a report can be narrowed to.
+var OnlyColumns = map[string]string{
+	"type": "type", "subType": "sub_type", "district": "district", "subDistrict": subDistrictLabelSQL,
+	"channel": "channel", "state": "state", "officer": "officer",
+}
+
+// subDistrictLabelSQL is SubDistrictLabel in SQL (” when no ตำบล is filled in).
+const subDistrictLabelSQL = `(CASE WHEN COALESCE(sub_district, '') = '' THEN '' ELSE sub_district || ' · ' || COALESCE(district, '') END)`
+
+// SubDistrictLabel names a ตำบล together with its อำเภอ, as the statistics count it.
+func SubDistrictLabel(sub, district string) string {
+	if sub == "" {
+		return ""
+	}
+	return sub + " · " + district
+}
+
+// onlyCond is the SQL for sq.Only, in a fixed column order so queries are stable.
+func (sq StatsQuery) onlyCond() (string, []any) {
+	var cond string
+	var args []any
+	for _, k := range []string{"type", "subType", "district", "subDistrict", "channel", "state", "officer"} {
+		vals, ok := sq.Only[k]
+		if !ok {
+			continue
+		}
+		if len(vals) == 0 {
+			cond += " AND 0"
+			continue
+		}
+		ph := strings.TrimSuffix(strings.Repeat("?,", len(vals)), ",")
+		cond += " AND COALESCE(" + OnlyColumns[k] + ", '') IN (" + ph + ")"
+		for _, v := range vals {
+			args = append(args, v)
+		}
+	}
+	return cond, args
 }
 
 func ComputeStats(ctx context.Context, db *sql.DB, sq StatsQuery) (Stats, error) {
@@ -150,6 +205,9 @@ func ComputeStats(ctx context.Context, db *sql.DB, sq StatsQuery) (Stats, error)
 		distCond = " AND district = ?"
 		args = append(args, district)
 	}
+	only, onlyArgs := sq.onlyCond()
+	distCond += only
+	args = append(args, onlyArgs...)
 	ranged := sq.From != "" || sq.To != ""
 	if sq.From != "" {
 		distCond += " AND accept_date >= ?"
@@ -178,7 +236,7 @@ func ComputeStats(ctx context.Context, db *sql.DB, sq StatsQuery) (Stats, error)
 	}
 
 	q := `SELECT accept_date, COALESCE(state, ''), COALESCE(type, ''), COALESCE(sub_type, ''), COALESCE(district, ''),
-		COALESCE(channel, ''), COALESCE(officer, '') FROM records
+		COALESCE(channel, ''), COALESCE(officer, ''), COALESCE(sub_district, '') FROM records
 		WHERE deleted_at IS NULL`
 	var qargs []any
 	if ranged {
@@ -191,6 +249,8 @@ func ComputeStats(ctx context.Context, db *sql.DB, sq StatsQuery) (Stats, error)
 			q += " AND district = ?"
 			qargs = append(qargs, district)
 		}
+		q += only
+		qargs = append(qargs, onlyArgs...)
 	}
 	rows, err = db.QueryContext(ctx, q, qargs...)
 	if err != nil {
@@ -198,12 +258,13 @@ func ComputeStats(ctx context.Context, db *sql.DB, sq StatsQuery) (Stats, error)
 	}
 	defer rows.Close()
 
-	states, types, subs, dists, chans, offs := counter{}, counter{}, counter{}, counter{}, counter{}, counter{}
+	states, types, subs, dists, chans, offs, subDists := counter{}, counter{}, counter{}, counter{}, counter{}, counter{}, counter{}
 	typeMonths := map[string]*Series{}
 	heat := map[[2]string]int{}
+	st.Geo = Geo{All: map[string]int{}, ByType: map[string]map[string]int{}}
 	for rows.Next() {
-		var date, state, typ, sub, dist, ch, off string
-		if err := rows.Scan(&date, &state, &typ, &sub, &dist, &ch, &off); err != nil {
+		var date, state, typ, sub, dist, ch, off, subDist string
+		if err := rows.Scan(&date, &state, &typ, &sub, &dist, &ch, &off, &subDist); err != nil {
 			return st, err
 		}
 		closed := state == StateClosed
@@ -244,6 +305,14 @@ func ComputeStats(ctx context.Context, db *sql.DB, sq StatsQuery) (Stats, error)
 		types.add(typ, closed)
 		subs.add(sub, closed)
 		dists.add(dist, closed)
+		subDists.add(SubDistrictLabel(subDist, dist), closed)
+		if g := SubDistrictLabel(subDist, dist); g != "" {
+			st.Geo.All[g]++
+			if st.Geo.ByType[typ] == nil {
+				st.Geo.ByType[typ] = map[string]int{}
+			}
+			st.Geo.ByType[typ][g]++
+		}
 		chans.add(ch, closed)
 		if !hidden[off] {
 			offs.add(off, closed)
@@ -258,6 +327,7 @@ func ComputeStats(ctx context.Context, db *sql.DB, sq StatsQuery) (Stats, error)
 	st.Types = types.sorted(order["Type"])
 	st.SubTypes = subs.sorted(order["SubType"])
 	st.Districts = dists.sorted(order["District"])
+	st.SubDistricts = subDists.sorted(order["SubDistrictLabel"])
 	st.Channels = chans.sorted(order["Channel"])
 	st.Officers = offs.sorted(order["Officer"])
 	st.TypeMonths = []Series{}

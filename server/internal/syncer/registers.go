@@ -9,9 +9,9 @@ import (
 	"github.com/worapon-st/drt-complain-tracker/server/internal/store"
 )
 
-// Layout of the `report` and `extra-doc` tabs: data in A–J, app columns after a one-column gap.
+// Layout of the `report` and `extra-doc` tabs: data in A–J, Topic in K, app columns after it.
 const (
-	docLastCol = 9  // J (Pin)
+	docLastCol = 10 // K (Topic)
 	docColRev  = 11 // L; DeletedAt in M, WrittenBy in N
 )
 
@@ -20,6 +20,7 @@ type item struct {
 	keyID, id, acceptDate, deletedAt string
 	rev                              int64
 	values                           []any // A..lastCol, ready to write; values[1] is the ID
+	extra                            []any // the register's extra columns, after WrittenBy
 }
 
 // register describes one synced tab and the local table behind it.
@@ -28,8 +29,11 @@ type register struct {
 	table   string
 	scope   string // SQL condition selecting this register's rows in table
 	tab     func(store.Settings) string
-	lastCol int // last data column (Pin)
+	lastCol int // last data column (Topic)
 	colRev  int // Rev; DeletedAt and WrittenBy follow it
+	// extra are data columns the app added after WrittenBy (headers, in order), so the
+	// template's formula columns never move. ensureLayout writes a blank header.
+	extra   []string
 	dateCol int // AcceptDate, for ID allocation
 	parse   func(row []any) (keyID string, v any, unparsed bool)
 	upsert  func(ctx context.Context, tx *sql.Tx, v any, now string) error
@@ -42,6 +46,7 @@ var recordReg = &register{
 	name: store.RegRecord, table: "records", scope: "1 = 1",
 	tab:     func(s store.Settings) string { return s.RecordTab },
 	lastCol: lastDataCol, colRev: colRev, dateCol: 3,
+	extra: []string{"SubDistrict"}, // AG (colSubDist)
 	parse: func(row []any) (string, any, bool) {
 		r, unparsed := fromRow(row)
 		return r.KeyID, r, unparsed
@@ -50,23 +55,25 @@ var recordReg = &register{
 		r := v.(store.Record)
 		_, err := tx.ExecContext(ctx, `INSERT INTO records (key_id, id, key, accept_date, receive_date, channel,
 			reporter, address, contact, description, district, type, sub_type, state, officer, remark, pin,
-			rev, updated_at, deleted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+			topic, rev, updated_at, deleted_at, sub_district) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(key_id) DO UPDATE SET id = excluded.id, key = excluded.key, accept_date = excluded.accept_date,
 			receive_date = excluded.receive_date, channel = excluded.channel, reporter = excluded.reporter,
 			address = excluded.address, contact = excluded.contact, description = excluded.description,
 			district = excluded.district, type = excluded.type, sub_type = excluded.sub_type, state = excluded.state,
-			officer = excluded.officer, remark = excluded.remark, pin = excluded.pin, deleted_at = excluded.deleted_at,
+			officer = excluded.officer, remark = excluded.remark, pin = excluded.pin, topic = excluded.topic, deleted_at = excluded.deleted_at,
+			sub_district = excluded.sub_district,
 			updated_at = CASE WHEN records.rev = excluded.rev THEN records.updated_at ELSE excluded.updated_at END,
 			rev = excluded.rev`,
 			r.KeyID, r.ID, r.Key, r.AcceptDate, r.ReceiveDate, r.Channel, r.Reporter, r.Address, r.Contact,
-			r.Description, r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin, r.Rev, now,
-			nullable(r.DeletedAt))
+			r.Description, r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin, r.Topic, r.Rev, now,
+			nullable(r.DeletedAt), r.SubDistrict)
 		return err
 	},
 	decode: func(payload []byte) (item, error) {
 		var r store.Record
 		err := json.Unmarshal(payload, &r)
-		return item{keyID: r.KeyID, id: r.ID, acceptDate: r.AcceptDate, deletedAt: r.DeletedAt, rev: r.Rev, values: toRow(r)}, err
+		return item{keyID: r.KeyID, id: r.ID, acceptDate: r.AcceptDate, deletedAt: r.DeletedAt, rev: r.Rev, values: toRow(r),
+			extra: []any{sheets.Text(r.SubDistrict)}}, err
 	},
 	current: func(ctx context.Context, db *sql.DB, keyID string) (any, int64, bool, error) {
 		r, err := store.GetRecord(ctx, db, keyID)
@@ -86,15 +93,15 @@ func docReg(name string) *register {
 		upsert: func(ctx context.Context, tx *sql.Tx, v any, now string) error {
 			d := v.(store.Doc)
 			_, err := tx.ExecContext(ctx, `INSERT INTO docs (key_id, register, id, accept_date, book_date, sender,
-				book_number, description, ref, officer, pin, rev, updated_at, deleted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+				book_number, description, ref, officer, pin, topic, rev, updated_at, deleted_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 				ON CONFLICT(key_id) DO UPDATE SET register = excluded.register, id = excluded.id,
 				accept_date = excluded.accept_date, book_date = excluded.book_date, sender = excluded.sender,
 				book_number = excluded.book_number, description = excluded.description, ref = excluded.ref,
-				officer = excluded.officer, pin = excluded.pin, deleted_at = excluded.deleted_at,
+				officer = excluded.officer, pin = excluded.pin, topic = excluded.topic, deleted_at = excluded.deleted_at,
 				updated_at = CASE WHEN docs.rev = excluded.rev THEN docs.updated_at ELSE excluded.updated_at END,
 				rev = excluded.rev`,
 				d.KeyID, d.Register, d.ID, d.AcceptDate, d.BookDate, d.Sender, d.BookNumber, d.Description, d.Ref,
-				d.Officer, d.Pin, d.Rev, now, nullable(d.DeletedAt))
+				d.Officer, d.Pin, d.Topic, d.Rev, now, nullable(d.DeletedAt))
 			return err
 		},
 		decode: func(payload []byte) (item, error) {
@@ -136,6 +143,7 @@ func fromDocRow(register string, row []any) (d store.Doc, unparsed bool) {
 	unparsed = !ok
 	d.BookDate, _ = date(3)
 	d.Sender, d.BookNumber, d.Description, d.Ref, d.Officer, d.Pin = s(4), s(5), s(6), s(7), s(8), s(9)
+	d.Topic = s(docLastCol)
 	d.Rev = num(cell(row, docColRev))
 	d.DeletedAt = s(docColRev + 1)
 	return d, unparsed
@@ -144,5 +152,8 @@ func fromDocRow(register string, row []any) (d store.Doc, unparsed bool) {
 func toDocRow(d store.Doc) []any {
 	t := sheets.Text
 	return []any{t(d.KeyID), t(d.ID), sheetDate(d.AcceptDate), sheetDate(d.BookDate), t(d.Sender), t(d.BookNumber), t(d.Description),
-		t(d.Ref), t(d.Officer), t(d.Pin)}
+		t(d.Ref), t(d.Officer), t(d.Pin), t(d.Topic)}
 }
+
+// lastAppCol is the last column the app reads or writes on this register's tab.
+func (r *register) lastAppCol() int { return r.colRev + 2 + len(r.extra) }

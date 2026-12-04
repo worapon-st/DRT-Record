@@ -288,7 +288,7 @@ func (h handler) years(c *gin.Context) {
 	c.JSON(http.StatusOK, ys)
 }
 
-// GET /stats?year=2026&district=&from=&to= (a date range replaces the year) — complaint-register statistics (year defaults to this year).
+// GET /stats?year=2026&district=&from=&to=&only.type=… (a date range replaces the year) — complaint-register statistics (year defaults to this year).
 var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
 func (h handler) stats(c *gin.Context) {
@@ -307,7 +307,14 @@ func (h handler) stats(c *gin.Context) {
 			return
 		}
 	}
-	st, err := store.ComputeStats(c, h.db, store.StatsQuery{Year: year, District: c.Query("district"), From: from, To: to})
+	sq := store.StatsQuery{Year: year, District: c.Query("district"), From: from, To: to, Only: map[string][]string{}}
+	// only.<field>=v (repeatable; an empty v = not filled in) counts only records with one of those values.
+	for k := range store.OnlyColumns {
+		if vals, ok := c.GetQueryArray("only." + k); ok {
+			sq.Only[k] = vals
+		}
+	}
+	st, err := store.ComputeStats(c, h.db, sq)
 	if err != nil {
 		fail(c, err)
 		return
