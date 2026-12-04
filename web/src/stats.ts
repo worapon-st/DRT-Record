@@ -221,7 +221,7 @@ function totalsNote(s: Stats) {
     (hidden ? ` · ไม่แสดงเจ้าหน้าที่ ${nf(hidden)} คนที่ปิดไว้ในหน้าตั้งค่าหรือทำเครื่องหมาย OfficerHidden ในชีต` : '')
 }
 
-const totLegend = `<p class="s-legend tot-legend" aria-hidden="true"><span><i style="background:${RANK.top}"></i>อันดับ 1</span><span><i style="background:${RANK.near}"></i>อันดับ 2–3</span><span><i style="background:${RANK.rest}"></i>อันดับอื่น</span><span>สีเข้มคือยุติแล้ว สีอ่อนคือยังไม่ยุติ</span></p>`
+const totLegend = `<p class="s-legend tot-legend" aria-hidden="true"><span><i style="background:${RANK.top}"></i>อันดับ 1</span><span><i style="background:${RANK.near}"></i>อันดับ 2–3</span><span><i style="background:${RANK.rest}"></i>อันดับอื่น</span><span><i class="lg-done"></i>ยุติแล้ว</span><span><i class="lg-open"></i>ยังไม่ยุติ</span><span>ความยาวแท่งคือจำนวนทั้งหมด</span></p>`
 const sTotals = (s: Stats) => scard('ยอดรวม', totalsNote(s), `<div class="totals">${TOTALS.map((t) => totalBlock(s, t)).join('')}</div>`, totLegend)
 
 // the figures fade and grow in when the screen opens; a year or filter change only swaps the numbers
