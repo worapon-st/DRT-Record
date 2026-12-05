@@ -10,6 +10,25 @@ It replaces a Google Apps Script setup. There is no hosted server:
 
 The interface is in Thai. It is not tied to one agency: the complaint types, sub-types, officers, colours and icons are all set in Settings, so another office can use it with its own sheet.
 
+![The complaint register: overview, filters and the table](docs/screenshots/ledger.png)
+
+## Screenshots
+
+All screenshots use made-up test data.
+
+| | |
+|---|---|
+| ![A complaint open in the side panel, with its receiving stamp](docs/screenshots/record.png) | ![Statistics: headline numbers and monthly intake](docs/screenshots/statistics.png) |
+| **Item detail.** Click a row to open it beside the table; edit or delete from here. | **Statistics.** Headline numbers, monthly and yearly intake, trends, heatmap and totals. |
+| ![Map of complaints per ตำบล](docs/screenshots/map.png) | ![Choosing the figures for the PDF report](docs/screenshots/pdf-dialog.png) |
+| **Map.** Complaints per ตำบล or อำเภอ, for all types or one type. | **PDF report.** Tick the figures, or count only some values. |
+| ![First page of a PDF report](docs/screenshots/pdf-report.png) | ![The map page of a PDF report](docs/screenshots/pdf-map.png) |
+| **Printed report.** A4 portrait, numbered figures, export date top-right. | **Map in the report.** With the ตำบล ranked underneath. |
+
+![Settings: the Google Sheet connection](docs/screenshots/settings.png)
+
+**Settings.** Connect the Google Sheet, name the tabs, set how often to pull, and edit the type and officer lists.
+
 ## Install
 
 1. Download `DRT-Complain-Tracker_1.0.0_x64-setup.exe` from [Releases](https://github.com/worapon-st/DRT-Complain-tracker/releases/latest).
