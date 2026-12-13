@@ -352,6 +352,7 @@ dl.meta > div{background:var(--card);padding:10px 12px;min-width:0}
 dl.meta > div.w{grid-column:1/-1}
 dl.meta dt{font-size:11px;color:var(--t2);margin-bottom:2px}
 dl.meta dd{margin:0;font-size:14px;overflow-wrap:anywhere}
+dl.meta .nil{color:var(--t3)}
 /* the detail sheet's status: three steps, the ones reached in the state's colour */
 .stsq{list-style:none;margin:0 0 18px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .stsq li{display:grid;gap:6px;font-size:12px;color:var(--t3)}
@@ -738,6 +739,8 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
   .pfig .qhelp,.pfig .seg,.pfig .card-h button,.pfig .zoom{display:none!important}
   /* borders sit on the page edge otherwise, and the printer clips the right one */
   #print{padding:0 2px}
+  /* print the colours: bars, dots, the map key and heatmap are backgrounds, which a printer drops by default */
+  #print,#print *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   /* headline tiles: four equal columns, labels on one line */
   .pfig .skpis{grid-template-columns:repeat(4,1fr)}
   .pfig .kpi{padding:14px 14px 12px}

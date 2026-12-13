@@ -156,11 +156,8 @@ const pickCtl = (k) => `<div class="seg" data-seg="${k}" data-pick="${k}" role="
   <span class="segsel" aria-pressed="${!!S[k]}"><select data-pickset="${k}" aria-label="เลือก">${OPTS[k]().map(([v, l]) => `<option value="${esc(v)}" ${(S[k] || S.last[k]) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></span></div>`
 const rangeBtn = () => `<button class="btn rngb ${S.range ? 'on' : ''}" id="rngb" data-act="range" aria-haspopup="dialog">${S.range ? `<span class="num">${rangeText()}</span><span class="x" data-act="rangeclear" title="ล้างช่วงวันที่" aria-label="ล้างช่วงวันที่">×</span>` : 'ช่วงวันที่'}</button>`
 const STEPS = ['รอรับเรื่อง', 'ระหว่างดำเนินการ', 'ยุติ']
-// the detail sheet's fields: one cell each, two to a row; a wide one (or a last odd one) takes the whole row
-function metaCells(rows) {
-  const on = rows.filter(([, v]) => v); let col = 0
-  return `<dl class="meta">${on.map(([k, v, wide], i) => { let w = wide || (i === on.length - 1 && col === 0) || (col === 0 && on[i + 1]?.[2]); if (w) col = 0; else col = 1 - col; return `<div class="${w ? 'w' : ''}"><dt>${k}</dt><dd>${v}</dd></div>` }).join('')}</dl>`
-}
+// the detail sheet's fields, laid out like the form: one box per field, the form's pairs side by side, a blank one as -
+const metaCells = (rows) => `<dl class="meta">${rows.map((row) => row.map(([k, v]) => `<div class="${row.length === 1 ? 'w' : ''}"><dt>${k}</dt><dd>${v && String(v).trim() ? v : '<span class="nil">-</span>'}</dd></div>`).join('')).join('')}</dl>`
 // the date-range popover's chart: the last 24 months, the chosen span in solid ink
 const rangeSrc = () => (S.view === 'ledger' && S.reg !== 'record' ? DOCS[S.reg] : REC.filter((r) => (!S.district || r.district === S.district) && passF(r)))
 function rangeBars() {
@@ -381,6 +378,7 @@ function heatHTML(list, limit = 99) {
       return `<span class="cell" data-k="h${esc(t)}_${k}" data-tip="${esc(t)} · อ.${n} <b>${nf(v)}</b>" style="--i:${j * 8 + k};background-color:${v ? ramp(.06 + .94 * a) : 'var(--empty)'};color:${a > .42 ? onRamp() : 'var(--t2)'}">${v || ''}</span>` }).join('')}<span class="sum">${nf(tc.get(t))}</span>`).join('')}</div>`
 }
 // counts with closed, for the totals and the PDF value pickers
+const shown = (key, n) => key !== 'subDistricts' ? n || 'ไม่ระบุ' : n.trim() === '·' ? 'ไม่ระบุ' : n.startsWith(' · ') ? `ไม่ระบุตำบล · อ.${n.slice(3)}` : n.endsWith(' · ') ? `${n.slice(0, -3)} · ไม่ระบุอำเภอ` : n.replace(' · ', ' · อ.')
 const FIELD = { types: 'type', subTypes: 'subType', districts: 'district', subDistricts: (r) => `${r.subDistrict} · ${r.district}`, channels: 'channel', states: 'state', officers: 'officer' }
 function counts(list, key) {
   const f = FIELD[key], m = new Map()
@@ -395,7 +393,7 @@ function totBlock(list, [key, title, act, limit]) {
   const all = counts(list, key), only = PRINT?.[key], rows = only ? all.filter((r) => only.has(r.name)) : limit ? all.slice(0, limit) : all, max = Math.max(1, ...rows.map((r) => r.count)), rest = all.slice(rows.length)
   return `<section class="card" data-part="t:${key}"><div class="card-h"><h2>${title}</h2><span>${nf(all.length)} รายการ</span></div><ol class="rank">${rows.map((r, i) => {
     const color = key === 'types' ? TC[r.name] : key === 'states' ? SC[r.name][0] : 'var(--ink-2)'
-    const name = key === 'subDistricts' ? r.name.replace(' · ', ' · อ.') : r.name, k = `${key}:${esc(r.name)}`
+    const name = shown(key, r.name), k = `${key}:${esc(r.name)}`
     const click = act === 'district' ? `data-go-area="${esc(r.name)}"` : act === 'sub' ? `data-subq="${esc(r.name.split(' · ')[0])}"` : act === 'q' ? `data-subq="${esc(r.name)}"`
       : `data-pickf="${act}" data-fv="${esc(r.name)}" aria-current="${S.f[act].includes(r.name)}"`
     return `<li data-flip="${k}" ${click} data-tip="${esc(name)} · <b>${nf(r.count)}</b> เรื่อง"><span class="nm">${key === 'types' || key === 'states' ? `<span class="sw" style="background:${color}"></span>` : ''}${esc(name)}</span><b>${odo(r.count, k)}</b><span class="chg">${pct(r.count, list.length)}%</span>
@@ -411,7 +409,7 @@ function donutBlock(list, [key, title, act, limit]) {
   let a = -Math.PI / 2
   const segs = rows.map((r, i) => {
     const sweep = (r.count / total) * Math.PI * 2, gap = rows.length > 1 ? .012 : 0, a0 = a + gap, a1 = a + sweep - gap, mid = a + sweep / 2; a += sweep
-    const big = a1 - a0 > Math.PI ? 1 : 0, nm = key === 'subDistricts' && !r.other ? r.name.replace(' · ', ' · อ.') : r.name
+    const big = a1 - a0 > Math.PI ? 1 : 0, nm = r.other ? r.name : shown(key, r.name)
     const click = r.other ? '' : act === 'district' ? `data-go-area="${esc(r.name)}"` : act === 'sub' ? `data-subq="${esc(r.name.split(' · ')[0])}"` : act === 'q' ? `data-subq="${esc(r.name)}"` : `data-pickf="${act}" data-fv="${esc(r.name)}"`
     return { r, i, nm, click, color: col(r, i), mid, d: sweep >= Math.PI * 2 - .001 ? `M${P(80, -Math.PI / 2)} A80,80 0 1 1 ${P(80, Math.PI * 1.5 - .001)} L${P(52, Math.PI * 1.5 - .001)} A52,52 0 1 0 ${P(52, -Math.PI / 2)} Z` : `M${P(80, a0)} A80,80 0 ${big} 1 ${P(80, a1)} L${P(52, a1)} A52,52 0 ${big} 0 ${P(52, a0)} Z` }
   })
@@ -662,7 +660,8 @@ function renderLayer() {
       ${done ? '' : `<div><p class="sec">อายุเรื่อง <span class="num" style="color:${late ? 'var(--late)' : 'var(--fg)'}">${a} วัน</span></p>
         <div class="track ${late ? 'late' : ''}"><i style="width:${(a / span) * 100}%"></i><span class="m30" style="left:${(LATE / span) * 100}%"></span></div>
         <div class="track-l"><span>รับ ${fmt(r.acceptDate)}</span><span>${LATE} วัน</span><span>วันนี้</span></div></div>`}
-      ${metaCells([['ผู้ร้อง', esc(r.reporter)], ['ช่องทาง', esc(r.channel)], ['วันที่รับ', fmt(r.acceptDate)], ['เจ้าหน้าที่', esc(r.officer)], ['พื้นที่', r.subDistrict || r.district ? esc(`ต.${r.subDistrict} อ.${r.district}`) : ''], ['ประเภท', `<span class="tdot" style="background:${TC[r.type]}"></span>${esc(r.type)} · ${esc(r.subType)}`], ['ติดต่อ', esc(r.contact)], ['ที่อยู่', esc(r.address), 1], ['หมายเหตุ', esc(r.remark), 1]])}
+      ${metaCells([[['เลขที่', `<span class="num">${esc(r.id || 'รอเลขรับ')}</span>`], ['วันที่รับ', fmt(r.acceptDate)]], [['ผู้ร้อง', esc(r.reporter)], ['ช่องทาง', esc(r.channel)]], [['ที่อยู่', esc(r.address)], ['ติดต่อ', esc(r.contact)]],
+        [['อำเภอ', esc(r.district)], ['ตำบล', esc(r.subDistrict)]], [['ประเภท', r.type ? `<span class="tdot" style="background:${TC[r.type]}"></span>${esc(r.type)}` : ''], ['ประเภทย่อย', esc(r.subType)]], [['เจ้าหน้าที่', esc(r.officer)], ['สถานะ', esc(r.state)]], ...(r.remark ? [[['หมายเหตุ', esc(r.remark)]]] : [])])}
       ${near.length ? `<div class="near"><p class="sec">ต.${esc(r.subDistrict)} ปี ${be(yr)} <b class="num">${nf(near.length)}</b> เรื่อง · ประเภทเดียวกัน <b class="num">${nf(near.filter((x) => x.type === r.type).length)}</b></p>
         <div class="mbars">${mc.map((c, i) => `<i class="${i === mo ? 'me' : ''} ${c ? '' : 'z'}" style="--h:${c ? Math.max(10, (c / mmx) * 100) : 0}%;--i:${i}" title="${MON[i]} · ${nf(c)} เรื่อง"></i>`).join('')}</div>
         <div class="mbars-l">${MON.map((m, i) => `<span class="${i === mo ? 'me' : ''}">${m}</span>`).join('')}</div></div>` : ''}
@@ -671,7 +670,8 @@ function renderLayer() {
   } else {
     const rg = DOCS.report.includes(r) ? 'report' : 'extra-doc', of = rg === 'report' && recById().get(r.ref)
     body = `<div><span class="pill" style="--bgc:var(--ink-4);--fgc:var(--ink)">${esc(reg[rg])}</span></div><div><h3>${esc(r.topic)}</h3>${r.description ? `<p class="desc">${esc(r.description)}</p>` : ''}</div>
-      ${metaCells([['ผู้ส่ง', esc(r.sender)], ['หนังสือที่', esc(r.bookNumber)], ['ลงวันที่', r.bookDate ? fmt(r.bookDate) : ''], ['วันที่รับ', fmt(r.acceptDate)], ['เจ้าหน้าที่', esc(r.officer)], [rg === 'report' ? 'ตอบเรื่อง' : 'สิ่งที่ส่งมาด้วย', of ? `<button class="reflink" data-open="${of.keyId}">${esc(r.ref)} · ${esc(of.topic)} →</button>` : esc(r.ref), 1]])}`
+      ${metaCells([[['เลขที่', `<span class="num">${esc(r.id || 'รอเลขรับ')}</span>`], ['วันที่รับ', fmt(r.acceptDate)]], [['ผู้ส่ง', esc(r.sender)], ['หนังสือที่', esc(r.bookNumber)]],
+        [['ลงวันที่', r.bookDate ? fmt(r.bookDate) : ''], [rg === 'report' ? 'ตอบเรื่องเลขที่' : 'สิ่งที่ส่งมาด้วย', of ? `<button class="reflink" data-open="${of.keyId}">${esc(r.ref)} · ${esc(of.topic)} →</button>` : esc(r.ref)]], [['เจ้าหน้าที่', esc(r.officer)]]])}`
     foot = `<button class="btn" data-act="edit">แก้ไข</button><span class="spacer"></span><button class="btn btn-danger" data-act="del">ลบหนังสือนี้</button>`
   }
   const title = `<span class="id" style="font-size:14px;color:var(--fg)">${esc(r.id || 'รอเลขรับ')}</span>`
