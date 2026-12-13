@@ -61,8 +61,9 @@ func TestValidation(t *testing.T) {
 	ctx, db := context.Background(), testDB(t)
 	bad := sample("2026-03-01")
 	bad.Reporter = "  "
-	if _, err := CreateRecord(ctx, db, bad, officer); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("missing reporter: err = %v, want ErrInvalid", err)
+	bad.Description = ""
+	if r, err := CreateRecord(ctx, db, bad, officer); err != nil || r.Reporter != "-" || r.Description != "-" {
+		t.Fatalf("blank reporter and description: got %q %q, err = %v, want both \"-\"", r.Reporter, r.Description, err)
 	}
 	if _, err := CreateRecord(ctx, db, sample("01/03/2026"), officer); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("bad date: err = %v, want ErrInvalid", err)
@@ -74,7 +75,7 @@ func TestValidation(t *testing.T) {
 	if err := DeleteRecord(ctx, db, r.KeyID, r.Rev, Actor{Officer: "เจ้าหน้าที่ทดสอบ"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("delete without reason: err = %v, want ErrInvalid", err)
 	}
-	if n := count(t, db, "SELECT COUNT(*) FROM records"); n != 1 {
+	if n := count(t, db, "SELECT COUNT(*) FROM records"); n != 2 { // the blank one and the one deleted below
 		t.Fatalf("rejected writes left rows behind: %d records", n)
 	}
 }

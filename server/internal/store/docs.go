@@ -140,9 +140,10 @@ func (d *Doc) normalize() error {
 	for _, f := range []*string{&d.AcceptDate, &d.BookDate, &d.Sender, &d.BookNumber, &d.Description, &d.Ref, &d.Officer, &d.Pin, &d.Topic} {
 		*f = strings.TrimSpace(*f)
 	}
+	if d.Description == "" {
+		d.Description = "-"
+	}
 	switch {
-	case d.Description == "":
-		return fmt.Errorf("%w: description is required", ErrInvalid)
 	case !validDate(d.AcceptDate):
 		return fmt.Errorf("%w: acceptDate must be YYYY-MM-DD", ErrInvalid)
 	case d.BookDate != "" && !validDate(d.BookDate):

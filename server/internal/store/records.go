@@ -231,9 +231,13 @@ func (r *Record) normalize() error {
 		&r.Address, &r.Contact, &r.District, &r.SubDistrict, &r.Type, &r.SubType, &r.State, &r.Officer, &r.Remark, &r.Pin, &r.Topic, &r.Key} {
 		*f = strings.TrimSpace(*f)
 	}
+	// nothing but the date is required: a blank reporter or description is kept as "-"
+	for _, f := range []*string{&r.Reporter, &r.Description} {
+		if *f == "" {
+			*f = "-"
+		}
+	}
 	switch {
-	case r.Reporter == "" || r.Description == "":
-		return fmt.Errorf("%w: reporter and description are required", ErrInvalid)
 	case !validDate(r.AcceptDate):
 		return fmt.Errorf("%w: acceptDate must be YYYY-MM-DD", ErrInvalid)
 	case r.ReceiveDate != "" && !validDate(r.ReceiveDate):

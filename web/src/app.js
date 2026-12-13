@@ -156,6 +156,8 @@ const pickCtl = (k) => `<div class="seg" data-seg="${k}" data-pick="${k}" role="
   <span class="segsel" aria-pressed="${!!S[k]}"><select data-pickset="${k}" aria-label="เลือก">${OPTS[k]().map(([v, l]) => `<option value="${esc(v)}" ${(S[k] || S.last[k]) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></span></div>`
 const rangeBtn = () => `<button class="btn rngb ${S.range ? 'on' : ''}" id="rngb" data-act="range" aria-haspopup="dialog">${S.range ? `<span class="num">${rangeText()}</span><span class="x" data-act="rangeclear" title="ล้างช่วงวันที่" aria-label="ล้างช่วงวันที่">×</span>` : 'ช่วงวันที่'}</button>`
 const STEPS = ['รอรับเรื่อง', 'ระหว่างดำเนินการ', 'ยุติ']
+// a reporter who asked not to be named; the older wording counts as the same
+const ANON = 'ไม่ประสงค์เปิดเผยชื่อ', ANONS = [ANON, 'ไม่ประสงค์ออกนาม']
 // the detail sheet's fields, laid out like the form: one box per field, the form's pairs side by side, a blank one as -
 const metaCells = (rows) => `<dl class="meta">${rows.map((row) => row.map(([k, v]) => `<div class="${row.length === 1 ? 'w' : ''}"><dt>${k}</dt><dd>${v && String(v).trim() ? v : '<span class="nil">-</span>'}</dd></div>`).join('')).join('')}</dl>`
 // the date-range popover's chart: the last 24 months, the chosen span in solid ink
@@ -481,6 +483,7 @@ function statsBody(L) {
       </div>
       <div class="gtypes" role="group" aria-label="ประเภทบนแผนที่"><button class="gt" data-set="mapType" data-v="" aria-pressed="${!S.mapType}" style="--c:var(--ink)"><i></i>ทุกประเภท<b>${nf(tot)}</b></button>${TYPES.filter((t) => tcount.get(t)).sort((a, b) => tcount.get(b) - tcount.get(a)).map((t) => `<button class="gt" data-set="mapType" data-v="${esc(t)}" aria-pressed="${S.mapType === t}" style="--c:${TC[t]}"><i></i>${esc(t)}<b>${nf(tcount.get(t))}</b></button>`).join('')}</div>
       <svg class="geo" id="geo" viewBox="${lastBox.join(' ')}" role="img" aria-label="แผนที่จำนวนเรื่อง${level === 'district' ? 'รายอำเภอ' : 'รายตำบล'}">
+        <path class="edge" d="${one ? GEO_SHAPES.districts[one] : Object.values(GEO_SHAPES.districts).join('')}" style="stroke-width:${(5 * k).toFixed(2)}"/>
         <g>${cells.map((c) => { const v = val(c), f = v ? shade(v / max) : 'var(--empty)'; return `<path class="cell" data-k="g${c.key}" d="${c.path}" data-cell="${esc(c.key)}" data-hov="${esc(level === 'district' ? c.d : '')}" data-tip="${esc(level === 'district' ? 'อ.' + c.d : `ต.${c.t} อ.${c.d}`)} <b>${nf(v)}</b> · ${pct(v, ml.length)}%" style="fill:${f};stroke:${f}"/>` }).join('')}</g>
         <path class="borders" d="${one ? GEO_SHAPES.districts[one] : Object.values(GEO_SHAPES.districts).join('')}" style="stroke-width:${(2.6 * k).toFixed(2)}"/>
         <path id="hov" d="M0,0" style="stroke-width:${(2 * k).toFixed(2)}"/>
@@ -699,6 +702,7 @@ function renderForm() {
   const live = F.querySelector('.fdlg:not(.out)'), had = !!live, sc = live?.querySelector('.fd-b').scrollTop || 0
   let body, foot
     const e = S.edit, er = e.err || {}
+    if (!e.register && e.anon === undefined) e.anon = ANONS.includes(String(e.reporter || '').trim())
     const sel = (k, l, list, opt0) => `<label>${l}<select class="field ${er[k] ? 'bad' : ''}" data-draft="${k}">${opt0 ? `<option value="">${opt0}</option>` : ''}${list.map((v) => { const [val, lab] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(val)}" ${e[k] === val ? 'selected' : ''}>${esc(lab)}</option>` }).join('')}</select>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
     const inp = (k, l, t = 'text', list = '') => `<label>${l}<input class="field ${er[k] ? 'bad' : ''}" type="${t}" data-draft="${k}" value="${esc(e[k])}" ${list ? `list="${list}" autocomplete="off"` : ''}>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
     const ta = (k, l, rows = 4) => `<label>${l}<textarea class="field ${er[k] ? 'bad' : ''}" rows="${rows}" data-draft="${k}">${esc(e[k])}</textarea>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
@@ -717,7 +721,8 @@ function renderForm() {
       <div class="row">${idf}${inp('acceptDate', 'วันที่รับ', 'date')}</div>
       ${inp('topic', 'หัวข้อ')}
       ${ta('description', 'รายละเอียด')}
-      <div class="row">${inp('reporter', 'ผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS)}</div>
+      <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
+      <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS)}</div>
       <div class="row">${inp('address', 'ที่อยู่')}${inp('contact', 'ติดต่อ')}</div>
       <div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'เลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>
       <div class="row">${sel('type', 'ประเภท', TYPES, 'เลือก')}${sel('subType', 'ประเภทย่อย', subOpts(e.type), 'ไม่ระบุ')}</div>
@@ -1162,7 +1167,7 @@ document.addEventListener('pointerdown', (e) => {
 })
 document.addEventListener('click', (e) => {
   if ($('pop').firstChild && !e.target.closest('.pop,#fbtn,.palpop,[data-recolor],.stpop,[data-stc],#rngb')) { if ($('pop').querySelector('.palpop,.stpop')) $('pop').innerHTML = ''; else closeFilter() }
-  const t = e.target.closest('[data-go],[data-set],[data-act],[data-open],[data-sort],[data-jump],[data-draft-st],[data-cell],[data-go-area],[data-all],[data-f],[data-unf],[data-pickf],[data-subq],[data-offtog],[data-pdfm],[data-pdfv],[data-pin],[data-recolor],[data-newcol],[data-setcol],[data-rename],[data-add],[data-chk],[data-chkall],[data-chkcell],[data-stc],[data-stset],[data-offjump],[data-rq],[data-pdfper],[data-remove],[data-resolve]')
+  const t = e.target.closest('[data-go],[data-set],[data-act],[data-open],[data-sort],[data-jump],[data-draft-st],[data-draft-anon],[data-cell],[data-go-area],[data-all],[data-f],[data-unf],[data-pickf],[data-subq],[data-offtog],[data-pdfm],[data-pdfv],[data-pin],[data-recolor],[data-newcol],[data-setcol],[data-rename],[data-add],[data-chk],[data-chkall],[data-chkcell],[data-stc],[data-stset],[data-offjump],[data-rq],[data-pdfper],[data-remove],[data-resolve]')
   if (!t) return
   if (t.dataset.go) return go(t.dataset.go)
   if (t.dataset.pin) { const r = find(t.dataset.pin), k = r.keyId, old = r.pin || '', v = old ? '' : 'ปักหมุด'; S.flash = k; return commit(`${v ? 'ปักหมุด' : 'เลิกปักหมุด'} ${r.id || r.topic}`, () => put(k, { pin: v }), () => put(k, { pin: old })) }
@@ -1207,6 +1212,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.dataset.sort) { const k = t.dataset.sort; S.desc = S.sort === k ? !S.desc : true; S.sort = k; return renderRows() }
   if (t.dataset.open) { S.open = t.dataset.open; S.edit = null; if (S.view === 'ledger') { S.sel = S.list.findIndex((r) => r.keyId === S.open); renderRows() } return renderLayer() }
+  if (t.dataset.draftAnon) { S.edit.anon = t.dataset.draftAnon === '1'; return renderForm() }
   if (t.dataset.draftSt) { S.edit.state = t.dataset.draftSt; t.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === t)); return thumbs() }
   const a = t.dataset.act
   if (a === 'filter') return openFilter()
@@ -1228,11 +1234,13 @@ document.addEventListener('click', (e) => {
     const e = S.edit, err = {}, isDoc = !!e.register, need = (k, m) => { if (!String(e[k] || '').trim()) err[k] = m }
     if (!isDoc) {
       if (e.id && e.id.trim()) { const n = normId(e.id, e.acceptDate); if (!n) err.id = 'รูปแบบ 0123/2569'; else if (REC.some((x) => x.id === n && x.keyId !== e.keyId)) err.id = `เลข ${n} มีแล้ว`; else e.id = n } else e.id = ''
-      need('topic', 'ใส่หัวข้อ'); need('description', 'ใส่รายละเอียด'); need('reporter', 'ใส่ชื่อผู้ร้อง'); if (!e.district) err.district = 'เลือกอำเภอ'; if (!e.type) err.type = 'เลือกประเภท'
-    } else { need('topic', 'ใส่หัวข้อ'); need('description', 'ใส่รายละเอียด'); if (e.bookDate && !isDate(e.bookDate)) err.bookDate = 'เลือกวันที่' }
+    } else { if (e.bookDate && !isDate(e.bookDate)) err.bookDate = 'เลือกวันที่' }
     if (!isDate(e.acceptDate)) err.acceptDate = 'เลือกวันที่'
     if (Object.keys(err).length) { e.err = err; return renderLayer() }
     delete e.err; S.edit = null
+    if (e.anon) e.reporter = ANON
+    delete e.anon
+    for (const k of e.register ? ['topic', 'description', 'sender', 'bookNumber'] : ['topic', 'description', 'reporter', 'address', 'contact']) if (!String(e[k] ?? '').trim()) e[k] = '-'
     const rg = isDoc ? e.register : 'record'
     if (e.keyId) {
       const rec = find(e.keyId), k = rec.keyId, skip = ['keyId', 'register', 'rev', 'updatedAt', 'deletedAt']
