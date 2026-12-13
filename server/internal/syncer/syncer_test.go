@@ -583,3 +583,48 @@ func TestIDAllocator(t *testing.T) {
 		t.Errorf("empty sheet = %q", got)
 	}
 }
+
+// A typed เลขที่ is kept, unless the sheet already has it; a corrected one replaces the old.
+func TestPushTypedAndCorrectedIDs(t *testing.T) {
+	f := template()
+	addRow(f, map[int]any{0: "k1", 1: "0099/2569", 3: "2026-01-05", 6: "a", 9: "b"})
+	s, db := device(t, f)
+	ctx := context.Background()
+	mustSync(t, s)
+	rec := store.Record{AcceptDate: "2026-11-15", Reporter: "ผู้ร้อง", Description: "เรื่อง", State: "รอรับเรื่อง"}
+	rec.ID = "0500/2569"
+	a, err := store.CreateRecord(ctx, db, rec, officer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec.ID = "0099/2569" // the pull brought this one in, so the create is refused here
+	if _, err := store.CreateRecord(ctx, db, rec, officer); err == nil {
+		t.Fatal("0099/2569 is already used: create should refuse it")
+	}
+	mustSync(t, s)
+	ids := map[string]bool{}
+	for r := headerRow; r < len(f.Tabs[rt]); r++ {
+		if id, _ := f.Get(rt, r, 1).(string); id != "" {
+			ids[id] = true
+		}
+	}
+	if !ids["0500/2569"] {
+		t.Fatalf("typed ID not written: %v", ids)
+	}
+	// correct it
+	got, _ := store.GetRecord(ctx, db, a.KeyID)
+	got.ID = "0501/2569"
+	if _, err := store.UpdateRecord(ctx, db, got.KeyID, got, officer); err != nil {
+		t.Fatal(err)
+	}
+	mustSync(t, s)
+	ids = map[string]bool{}
+	for r := headerRow; r < len(f.Tabs[rt]); r++ {
+		if id, _ := f.Get(rt, r, 1).(string); id != "" {
+			ids[id] = true
+		}
+	}
+	if !ids["0501/2569"] || ids["0500/2569"] {
+		t.Fatalf("corrected ID not written: %v", ids)
+	}
+}

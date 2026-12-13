@@ -56,6 +56,28 @@ func keepIf[T any](c *gin.Context, items []T, param string, field func(T) string
 	return out
 }
 
+// onlyKeys keeps, in the given order, the items named in the optional JSON body {keys}
+// (the rows the ledger shows after all its client-side filters). No body: items unchanged.
+func onlyKeys[T any](c *gin.Context, items []T, key func(T) string) []T {
+	var body struct {
+		Keys []string `json:"keys"`
+	}
+	if c.Request.ContentLength == 0 || c.ShouldBindJSON(&body) != nil || body.Keys == nil {
+		return items
+	}
+	by := make(map[string]T, len(items))
+	for _, it := range items {
+		by[key(it)] = it
+	}
+	out := make([]T, 0, len(body.Keys))
+	for _, k := range body.Keys {
+		if it, ok := by[k]; ok {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
 // POST /records/export.csv?year=&from=&to=&q=&sort=&order=&type=&state= — the list as currently filtered.
 func (h handler) exportRecords(c *gin.Context) {
 	recs, err := store.ListRecords(c, h.db, listQuery(c))
@@ -65,6 +87,7 @@ func (h handler) exportRecords(c *gin.Context) {
 	}
 	recs = keepIf(c, recs, "type", func(r store.Record) string { return r.Type })
 	recs = keepIf(c, recs, "state", func(r store.Record) string { return r.State })
+	recs = onlyKeys(c, recs, func(r store.Record) string { return r.KeyID })
 	saveCSV(c, store.RegRecord, len(recs), func(w io.Writer) error { return export.Records(w, recs) })
 }
 
@@ -80,5 +103,6 @@ func (h handler) exportDocs(c *gin.Context) {
 		return
 	}
 	docs = keepIf(c, docs, "sender", func(d store.Doc) string { return d.Sender })
+	docs = onlyKeys(c, docs, func(d store.Doc) string { return d.KeyID })
 	saveCSV(c, reg, len(docs), func(w io.Writer) error { return export.Docs(w, reg, docs) })
 }

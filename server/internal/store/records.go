@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -300,15 +301,41 @@ func inTx(ctx context.Context, db *sql.DB, fn func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 
+// idRe is a typed เลขที่: number/BE year, as the sheet writes them (0123/2569).
+var idRe = regexp.MustCompile(`^\d{1,6}/\d{4}$`)
+
+// checkID accepts an ID typed by the user: the sheet's format, and not used by another
+// live item of the same table here. The push still checks the sheet (syncer.push).
+func checkID(ctx context.Context, tx *sql.Tx, table, id, self string) error {
+	if !idRe.MatchString(id) {
+		return fmt.Errorf("%w: id must look like 0123/2569", ErrInvalid)
+	}
+	var n int
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table+" WHERE id = ? AND key_id <> ? AND deleted_at IS NULL", id, self).Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return fmt.Errorf("%w: id %s is already used", ErrInvalid, id)
+	}
+	return nil
+}
+
 // CreateRecord stores a new record with a fresh KeyID. Its ID stays empty until the
-// sheet push allocates one, so two devices can't claim the same ID offline.
+// sheet push allocates one, so two devices can't claim the same ID offline, unless the
+// user typed one: the push keeps it if the sheet doesn't have it yet.
 func CreateRecord(ctx context.Context, db *sql.DB, r Record, a Actor) (Record, error) {
 	if err := r.normalize(); err != nil {
 		return r, err
 	}
-	r.KeyID, r.ID, r.Rev, r.DeletedAt = uuid.NewString(), "", 0, ""
+	r.ID = strings.TrimSpace(r.ID)
+	r.KeyID, r.Rev, r.DeletedAt = uuid.NewString(), 0, ""
 	r.UpdatedAt = now()
 	err := inTx(ctx, db, func(tx *sql.Tx) error {
+		if r.ID != "" {
+			if err := checkID(ctx, tx, "records", r.ID, r.KeyID); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.ExecContext(ctx, "INSERT INTO records ("+recordCols+") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?)",
 			r.KeyID, r.ID, r.Key, r.AcceptDate, r.ReceiveDate, r.Channel, r.Reporter, r.Address, r.Contact,
 			r.Description, r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin, r.Topic, r.Rev, r.UpdatedAt, r.SubDistrict); err != nil {
@@ -337,12 +364,20 @@ func UpdateRecord(ctx context.Context, db *sql.DB, keyID string, r Record, a Act
 		if cur.Rev != r.Rev {
 			return ErrConflict
 		}
-		r.KeyID, r.ID, r.Rev, r.DeletedAt = cur.KeyID, cur.ID, cur.Rev+1, ""
+		// A corrected เลขที่: the push writes it, and the sheet's KeyID formula follows it.
+		if r.ID = strings.TrimSpace(r.ID); r.ID == "" {
+			r.ID = cur.ID
+		} else if r.ID != cur.ID {
+			if err := checkID(ctx, tx, "records", r.ID, keyID); err != nil {
+				return err
+			}
+		}
+		r.KeyID, r.Rev, r.DeletedAt = cur.KeyID, cur.Rev+1, ""
 		r.UpdatedAt = now()
-		if _, err := tx.ExecContext(ctx, `UPDATE records SET key = ?, accept_date = ?, receive_date = ?, channel = ?,
+		if _, err := tx.ExecContext(ctx, `UPDATE records SET id = ?, key = ?, accept_date = ?, receive_date = ?, channel = ?,
 			reporter = ?, address = ?, contact = ?, description = ?, district = ?, type = ?, sub_type = ?, state = ?,
 			officer = ?, remark = ?, pin = ?, topic = ?, sub_district = ?, rev = ?, updated_at = ? WHERE key_id = ?`,
-			r.Key, r.AcceptDate, r.ReceiveDate, r.Channel, r.Reporter, r.Address, r.Contact, r.Description,
+			r.ID, r.Key, r.AcceptDate, r.ReceiveDate, r.Channel, r.Reporter, r.Address, r.Contact, r.Description,
 			r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin, r.Topic, r.SubDistrict, r.Rev, r.UpdatedAt, keyID); err != nil {
 			return err
 		}
@@ -376,6 +411,32 @@ func DeleteRecord(ctx context.Context, db *sql.DB, keyID string, rev int64, a Ac
 		}
 		return logAndQueue(ctx, tx, RegRecord, cur.KeyID, cur, "delete", rev, a, at)
 	})
+}
+
+// RestoreRecord brings back a record deleted here (undo): rev must be the rev the delete
+// left. The push clears the row's DeletedAt in the sheet.
+func RestoreRecord(ctx context.Context, db *sql.DB, keyID string, rev int64) (Record, error) {
+	var out Record
+	err := inTx(ctx, db, func(tx *sql.Tx) error {
+		cur, err := scanRecord(tx.QueryRowContext(ctx, "SELECT "+recordCols+" FROM records WHERE key_id = ?", keyID))
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && cur.DeletedAt == "") {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if cur.Rev != rev {
+			return ErrConflict
+		}
+		at := now()
+		cur.Rev, cur.UpdatedAt, cur.DeletedAt = cur.Rev+1, at, ""
+		if _, err := tx.ExecContext(ctx, "UPDATE records SET rev = ?, updated_at = ?, deleted_at = NULL WHERE key_id = ?", cur.Rev, at, keyID); err != nil {
+			return err
+		}
+		out = cur
+		return logAndQueue(ctx, tx, RegRecord, cur.KeyID, cur, "update", rev, Actor{}, at)
+	})
+	return out, err
 }
 
 // Lookup is one value from the sheet's `database` tab (Type, District, Officer, …).

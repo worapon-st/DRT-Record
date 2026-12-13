@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-GitHub repo: https://github.com/worapon-st/DRT-Complain-tracker.git
+GitHub repo: https://github.com/worapon-st/DRT-Record.git
 
 ## Commands
 
@@ -12,7 +12,7 @@ Run from the repo root unless noted. Toolchain: Node 24, Go 1.26, Rust (the `x86
 - `npm run build` — builds the sidecar and a release installer (`tauri build`).
 - `npm run build:sidecar` — `go build` into `src-tauri/binaries/drt-server-<rust-host-triple>.exe`. Tauri's `externalBin` needs this name. `cargo check` in `src-tauri/` fails if the file is missing, so rerun this after any Go change.
 - `cd server && go vet ./... && go test ./...` — Go checks and tests. For one test: `go test ./internal/store -run TestName`.
-- `cd server && go run . -db dev.db` — runs the backend on its own. It prints `PORT=<n>`. Without `-token`, auth is off.
+- `cd server && go run . -db dev.db` — runs the backend on its own. It prints `PORT=<n>`. Without `-token`, auth is off. `-addr 127.0.0.1:8787` fixes the port, so `VITE_API_BASE=http://127.0.0.1:8787 npm --prefix web run dev` runs the frontend in a browser.
 - `npm --prefix web run build` — TypeScript type-check (`tsc`) plus the Vite build. This is the frontend's only lint for now.
 
 When smoke-testing with curl from Git Bash on Windows, send Thai JSON from a UTF-8 file (`--data-binary @body.json`). Thai text passed inline as a command-line argument reaches the server as `????`.
@@ -26,7 +26,7 @@ Done: the scaffold, record CRUD with the change log, the `report` and `extra-doc
 - `ux-concept/` — the standalone UX concept (mock data) that the current frontend was ported from.
 - `DESIGN.md` — the "ThoughtStream" blog design system. It is unrelated to this app and is only a placeholder. Do not follow it.
 
-Visual style (`web/src/style.css`, plain CSS with custom properties; no Tailwind): ink-tinted neutrals (`--t1…--t3`, `--line`), one accent `--ink` for primary actions and selection, state colours `--st-done/--st-prog/--st-wait`. Sarabun for text, IBM Plex Mono (`@fontsource`) for figures, and every เลขที่ in a stamped box (`stampNo`). A light collapsible sidebar (`.app.side-off`, `[` key), white rounded cards on a soft canvas, a table ledger, and a detail side panel (`.main.has-panel`) whose header is a paper receiving stamp (`assets/garuda.png` with the SVG `#ink` filter from `SPRITE`). Icons are Lucide symbols in `SPRITE` (`icon(id)`).
+Visual style: the design in `redesign_frontendv2/` (v2, `DESIGN-V2.md`) is the source of truth. `web/` is a port of it on the real API; keep the two in step and don't change the design or behaviour in `web/` alone. Plain CSS with custom properties (`web/src/style.css`, copied from the prototype plus the real-app additions at its end), no icons, light and dark themes, Sarabun and IBM Plex Mono (`@fontsource`, bundled for offline use).
 
 ## What the app is
 
@@ -52,6 +52,9 @@ Go middleware order is `cors → auth`. The token header triggers a CORS preflig
 - `GET /records?year=&from=&to=&q=&sort=&order=desc&deleted=1` — dates are `YYYY-MM-DD`. `sort` must be one of the keys in `sortColumns`, and any other value falls back to `acceptDate`. Ties sort by ID (year, then number) in the same direction, and items still waiting for an ID count as newest (`orderBy`).
 - `POST /records/export.csv` and `POST /docs/:register/export.csv` take the same query (plus repeated `type=` and `state=` for records, `sender=` for letters: the ledger's client-side filters, applied by `keepIf`). They write a UTF-8-BOM CSV into the user's Downloads folder (`export/`) and return `{path, rows}`; the desktop window has no download UI of its own.
 - `GET /records/:keyId` returns `{record, history}`.
+- `POST /records/:keyId/restore {rev}` (and `/docs/:register/:keyId/restore`) undoes a delete made here: clears `deleted_at`, rev+1, queued as an update.
+- A record's `id` may be typed on create or corrected on edit (`^\d{1,6}/\d{4}$`, not used by another live local record, else 400). The push keeps it unless the sheet already has that ID (then a create gets the next free one and an edit keeps the sheet's).
+- `POST /lookups/:kind/rename {from, to, type}` (Type, SubType, Officer) renames the list entry and every live item that uses it, each as a queued edit; for SubType, `type` limits it to that type's records. Export endpoints also take a JSON body `{keys}`: exactly those items, in that order (the rows on screen).
 - `POST /records` takes `{record, officer}`. `PUT /records/:keyId` takes `{record, officer, reason}`. `DELETE /records/:keyId` takes `{rev, officer, reason}` and soft-deletes.
 - `GET /lookups` returns the lookup lists (empty until sync fills them). `PUT /lookups/:kind {values}` replaces the `Type`, `SubType` or `Officer` list (Settings' list editors, `store/lookups.go`); it is marked edited, the next push writes that column of the `database` tab (`pushLists`, header found in row 1), and pulls keep the local list until then. An officer keeps its `OfficerHidden` flag by name, and the push rewrites `OfficerHidden` row-aligned with `Officer`. Renaming doesn't touch existing records. `SubDistrict` lookups (ตำบล) carry their อำเภอ in `parent`; they live in their own `subdistricts` table keyed on (district, name), because a ตำบล name can repeat across อำเภอ (บางระกำ, ดอนตูม).
 - Letter registers (`report` = หนังสือรายงานผล, `extra-doc` = หนังสือเข้าอื่น) share one `docs` table (column `register`) and the same shape of API under `/docs/:register` (list, `/years`, `/:keyId` GET/PUT/DELETE). Code lives in `store/docs.go`; the outbox row carries the register.
@@ -85,7 +88,9 @@ Go sidecar (Gin)
    └─ export/  CSV files (PDF is printed by the frontend)
 ```
 
-Frontend (`web/src`): plain TypeScript, no framework. Each screen is a `render*` function that rebuilds its HTML from the global state `S` (`state.ts`): `ledger.ts` (all three registers: bento overview, toolbar and a sortable table; `renderLedger` builds the skeleton once per visit and `renderResults` redraws rows, so search keeps focus; filtering and sorting run on the client in `visible()` over the whole list), `panel.ts` (the detail/edit side panel, its forms, `validate()` and the delete dialog), `stats.ts` (hand-made SVG/div charts, the PDF dialog, and the "แผนที่" page: a ตำบล or อำเภอ shade map per type from `/stats`' `geo` counts, drawn from `geo.ts` + `assets/geo-shapes.json`, shapes traced from the province's ตำบล map and keyed "ตำบล · อำเภอ") and `settings.ts` (TOC, connection card, list editors with a sticky save bar). The PDF report is `printReport` in `stats.ts`, rendered into `#print` and printed with `window.print()`; the `@media print` / `@page` rules in `style.css` set A4 portrait and keep each `.pfig` on one page. Events are delegated in `main.ts` through `data-act`, `data-on`, `data-draft`, `data-dlg`, `data-set`, `data-list`, `data-lq`, `data-officer`, `data-file`, `data-token`, `data-pdf` and `data-pdf-only` attributes. Keyboard: 1–3 registers, 4 statistics, 5 settings, `[` menu; in a ledger `/` search, N new, ↑↓ move, Enter open, Esc close. Escape every value with `esc()` (`ui.ts`). Dates are shown in the Buddhist-era calendar (`be()`, `fmtDate`).
+Frontend (`web/src`): no framework. `main.ts` imports the fonts, `style.css`, `geo-data.js` (sets `window.GEO`/`GEO_SHAPES`, generated from `geo.ts` + `assets/geo-shapes.json`) and `app.js`. `app.js` is the prototype's script with its mock data replaced by a data layer at the top: `loadAll()` fills `REC`, `DOCS`, the lists (`derive()`: lookups first, then names the records use; type colours and sub-type parents come from `settings.typeStyles`/`subTypeStyles`), and every write goes through `commit(label, doFn, undoFn)` (queued, async, then reloads), so undo/redo calls the API (`put`, `del`, `restore`). `pollStatus()` reads `/sync/status` every 5 s, drives the header sync line and reloads when `lastPull`/`lastSync` change. `busy()` steps may be async functions and show a failure state. The PDF is `buildPrint()`: the stats sections tagged `data-part`, drawn into `#print` and printed (`@media print` at the end of `style.css`). `app.js` is plain JS (tsc doesn't check it; Vite bundles it); escape every value with `esc()`. `api.ts` sends requests with the token; `updater.ts` wraps the Tauri updater.
+
+Auto-update: `tauri-plugin-updater` + `tauri-plugin-process`. The feed is `releases/latest/download/latest.json` on GitHub (`plugins.updater` in `tauri.conf.json`; `pubkey` must hold the signing key's public key before a release). On start and from Settings the app calls `check()`; installing downloads first, then calls the Rust command `stop_backend` (a running `drt-server.exe` would block the installer), installs (passive NSIS) and relaunches. `npm run release` builds with `tauri.release.conf.json` (`createUpdaterArtifacts`) and writes `release/` (installer, `.sig`, `latest.json`); `npm run version:set X.Y.Z` bumps every version field.
 
 Decisions already made:
 - The Go backend runs as a Tauri sidecar.

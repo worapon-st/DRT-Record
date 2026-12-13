@@ -27,6 +27,15 @@ async fn backend_info(state: tauri::State<'_, Backend>) -> Result<BackendInfo, S
   Ok(info.clone().unwrap())
 }
 
+/// Stops the Go sidecar before an update installs: Windows can't replace a running .exe.
+/// The window relaunches (and starts a new sidecar) once the installer is done.
+#[tauri::command]
+fn stop_backend(state: tauri::State<'_, Backend>) {
+  if let Some(child) = state.child.lock().unwrap().take() {
+    let _ = child.kill();
+  }
+}
+
 fn spawn_backend(app: &tauri::AppHandle) -> Result<Backend, Box<dyn std::error::Error>> {
   let data_dir = app.path().app_data_dir()?;
   std::fs::create_dir_all(&data_dir)?;
@@ -66,6 +75,8 @@ fn spawn_backend(app: &tauri::AppHandle) -> Result<Backend, Box<dyn std::error::
 pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_shell::init())
+    .plugin(tauri_plugin_updater::Builder::new().build())
+    .plugin(tauri_plugin_process::init())
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(
@@ -78,7 +89,7 @@ pub fn run() {
       app.manage(backend);
       Ok(())
     })
-    .invoke_handler(tauri::generate_handler![backend_info])
+    .invoke_handler(tauri::generate_handler![backend_info, stop_backend])
     .build(tauri::generate_context!())
     .expect("error while building tauri application")
     .run(|app, event| {

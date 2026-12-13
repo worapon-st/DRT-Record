@@ -807,6 +807,17 @@ func (s *Syncer) push(ctx context.Context, c sheets.Client, st store.Settings, l
 		ts.index[it.keyID] = sheetRow{row: row, rev: it.rev, id: it.id, writer: mark}
 	}
 
+	// IDs already in each tab, so a typed or corrected ID never doubles one there.
+	taken := map[*tabState]map[string]bool{}
+	for _, ts := range tabs {
+		m := map[string]bool{}
+		for _, e := range ts.index {
+			if e.id != "" {
+				m[e.id] = true
+			}
+		}
+		taken[ts] = m
+	}
 	// Copied records keep their IDs: reserve them before a new record is given one.
 	for _, it := range items {
 		if ts := tabs[it.register]; ts != nil && it.op == "create" && it.item.id != "" {
@@ -838,9 +849,13 @@ func (s *Syncer) push(ctx context.Context, c sheets.Client, st store.Settings, l
 			fixes = append(fixes, localFix{table: table, keyID: it.keyID, id: ent.id})
 		case !exists && (it.op == "create" || (it.force && it.op != "delete")):
 			r := it.item
+			if r.id != "" && taken[ts][r.id] {
+				r.id = "" // the sheet already has this เลขที่: take the next free one instead
+			}
 			if r.id == "" {
 				r.id = ts.ids.next(r.acceptDate)
 			}
+			taken[ts][r.id] = true
 			ts.lastRow++
 			write(ts, ts.lastRow, r, mark)
 			adds = append(adds, added{ts, ts.lastRow, r.keyID})
@@ -863,7 +878,14 @@ func (s *Syncer) push(ctx context.Context, c sheets.Client, st store.Settings, l
 			continue
 		default:
 			r := it.item
-			r.id = ent.id
+			// A เลขที่ corrected here goes to the sheet (its KeyID formula follows; the next
+			// pull picks the row up under the new KeyID). Never onto an ID the sheet already has.
+			if r.id == "" || r.id == ent.id || taken[ts][r.id] {
+				r.id = ent.id
+			} else {
+				delete(taken[ts], ent.id)
+				taken[ts][r.id] = true
+			}
 			write(ts, ent.row, r, mark)
 		}
 		done = append(done, it.id)

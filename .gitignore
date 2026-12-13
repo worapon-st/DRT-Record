@@ -29,3 +29,6 @@ complain tracker desktop app.html
 
 # Exports written by the app
 *.csv
+
+# Release files built by `npm run release`
+release/
