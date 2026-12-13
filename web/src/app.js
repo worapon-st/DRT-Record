@@ -156,6 +156,8 @@ const pickCtl = (k) => `<div class="seg" data-seg="${k}" data-pick="${k}" role="
   <span class="segsel" aria-pressed="${!!S[k]}"><select data-pickset="${k}" aria-label="เลือก">${OPTS[k]().map(([v, l]) => `<option value="${esc(v)}" ${(S[k] || S.last[k]) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></span></div>`
 const rangeBtn = () => `<button class="btn rngb ${S.range ? 'on' : ''}" id="rngb" data-act="range" aria-haspopup="dialog">${S.range ? `<span class="num">${rangeText()}</span><span class="x" data-act="rangeclear" title="ล้างช่วงวันที่" aria-label="ล้างช่วงวันที่">×</span>` : 'ช่วงวันที่'}</button>`
 const STEPS = ['รอรับเรื่อง', 'ระหว่างดำเนินการ', 'ยุติ']
+// a record still in the queue: nobody is assigned yet
+const WAIT = 'รอรับเรื่อง'
 // a reporter who asked not to be named; the older wording counts as the same
 const ANON = 'ไม่ประสงค์เปิดเผยชื่อ', ANONS = [ANON, 'ไม่ประสงค์ออกนาม']
 // the detail sheet's fields, laid out like the form: one box per field, the form's pairs side by side, a blank one as -
@@ -727,7 +729,7 @@ function renderForm() {
       <div class="row">${inp('address', 'ที่อยู่')}${inp('contact', 'ติดต่อ')}</div>
       <div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'ต้องเลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>
       <div class="row">${sel('type', 'ประเภท', TYPES, 'ต้องเลือก')}${sel('subType', 'ประเภทย่อย', subOpts(e.type), 'ไม่ระบุ')}</div>
-      ${sel('officer', 'เจ้าหน้าที่ (งานค้าง)', offs.map((o) => [o, `${o} (${nf(ld.get(o) || 0)})`]))}
+      ${e.state === WAIT ? `<label>เจ้าหน้าที่<input class="field" value="ยังไม่มอบหมาย · อยู่ในคิวรอรับเรื่อง" disabled></label>` : sel('officer', 'เจ้าหน้าที่ (งานค้าง)', offs.map((o) => [o, `${o} (${nf(ld.get(o) || 0)})`]), 'ยังไม่มอบหมาย')}
       <div class="lbl">สถานะ<div class="seg" data-seg="form-st" role="group" aria-label="สถานะ">${STATES.map((s) => `<button type="button" data-draft-st="${esc(s)}" aria-pressed="${e.state === s}"><span class="dot" style="background:${SC[s][0]};margin-right:6px"></span>${esc(s)}</button>`).join('')}</div></div>
     </div>`
     foot = `<button class="btn btn-p" data-act="save">บันทึก</button><button class="btn btn-ghost" data-act="cancel">ยกเลิก</button>`
@@ -1214,7 +1216,7 @@ document.addEventListener('click', (e) => {
   if (t.dataset.sort) { const k = t.dataset.sort; S.desc = S.sort === k ? !S.desc : true; S.sort = k; return renderRows() }
   if (t.dataset.open) { S.open = t.dataset.open; S.edit = null; if (S.view === 'ledger') { S.sel = S.list.findIndex((r) => r.keyId === S.open); renderRows() } return renderLayer() }
   if (t.dataset.draftAnon) { S.edit.anon = t.dataset.draftAnon === '1'; return renderForm() }
-  if (t.dataset.draftSt) { S.edit.state = t.dataset.draftSt; t.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === t)); return thumbs() }
+  if (t.dataset.draftSt) { const was = S.edit.state === WAIT; S.edit.state = t.dataset.draftSt; if (was !== (S.edit.state === WAIT)) return renderForm(); t.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === t)); return thumbs() }
   const a = t.dataset.act
   if (a === 'filter') return openFilter()
   if (a === 'theme') return setTheme(dark() ? 'light' : 'dark', true)
@@ -1228,7 +1230,7 @@ document.addEventListener('click', (e) => {
   if (a === 'new' || a === 'edit') { const b = t.getBoundingClientRect(); S.fo = [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2] }
   if (a === 'new' && S.edit) { S.edit = null; return renderLayer() }
   if (a === 'new' && S.view === 'ledger' && S.reg !== 'record') { S.edit = { register: S.reg, topic: '', description: '', sender: '', bookNumber: '', bookDate: '', ref: '', acceptDate: iso(TODAY), officer: firstOfficer() }; return renderForm() }
-  if (a === 'new') { S.edit = { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', type: '', subType: '', acceptDate: iso(TODAY), officer: firstOfficer(), state: STATES[0] || '' }; return renderForm() }
+  if (a === 'new') { S.edit = { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '' }; return renderForm() }
   if (a === 'edit') { S.edit = { ...find(S.open) }; return renderLayer() }
   if (a === 'cancel') { S.edit = null; return renderForm() }
   if (a === 'save') {
@@ -1242,6 +1244,7 @@ document.addEventListener('click', (e) => {
     if (Object.keys(err).length) { e.err = err; return renderLayer() }
     delete e.err; S.edit = null
     if (e.anon) e.reporter = ANON
+    if (!e.register && e.state === WAIT) e.officer = ''
     delete e.anon
     for (const k of e.register ? ['topic', 'description', 'sender', 'bookNumber'] : ['topic', 'description', 'reporter', 'address', 'contact']) if (!String(e[k] ?? '').trim()) e[k] = '-'
     const rg = isDoc ? e.register : 'record'

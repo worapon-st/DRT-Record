@@ -383,6 +383,7 @@ dl.meta .nil{color:var(--t3)}
 .form .field{color:var(--fg);font-size:14px;font-weight:400;width:100%}
 .form .seg{justify-self:start}
 .form .field::placeholder{color:var(--t3)}
+.form .field:disabled{color:var(--t3);cursor:default}
 .form select.field:has(option[value=""]:checked){color:var(--t3)}
 .form select.field option{color:var(--fg)}
 .err{color:var(--late);font-size:12px;font-weight:400;animation:fade .25s var(--ease)}
