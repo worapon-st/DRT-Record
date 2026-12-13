@@ -718,16 +718,20 @@ function renderForm() {
       <datalist id="senders">${SENDERS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
       ${e.register === 'report' ? `<datalist id="recids">${REC.filter((r) => r.id && r.state === 'ยุติ' && !replies().get(r.id)).slice(0, 300).map((r) => `<option value="${esc(r.id)}">${esc(r.topic)}</option>`).join('')}</datalist>` : ''}
     </div>` : `<div class="form">
-      <div class="row">${idf}${inp('acceptDate', 'วันที่รับ', 'date')}</div>
+      <div class="fbox fbox-req"><p class="fbox-h">ต้องกรอก</p>
       ${inp('topic', 'หัวข้อ')}
-      ${ta('description', 'รายละเอียด')}
       <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
-      <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS)}</div>
+      <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS, 'เลือก')}</div>
+      <div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'เลือก')}${sel('type', 'ประเภท', TYPES, 'เลือก')}</div>
+      </div>
+      <div class="fbox fbox-opt"><p class="fbox-h">ไม่บังคับ · เว้นว่างได้</p>
+      <div class="row">${idf}${inp('acceptDate', 'วันที่รับ', 'date')}</div>
+      ${ta('description', 'รายละเอียด')}
       <div class="row">${inp('address', 'ที่อยู่')}${inp('contact', 'ติดต่อ')}</div>
-      <div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'เลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>
-      <div class="row">${sel('type', 'ประเภท', TYPES, 'เลือก')}${sel('subType', 'ประเภทย่อย', subOpts(e.type), 'ไม่ระบุ')}</div>
+      <div class="row">${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}${sel('subType', 'ประเภทย่อย', subOpts(e.type), 'ไม่ระบุ')}</div>
       ${sel('officer', 'เจ้าหน้าที่ (งานค้าง)', offs.map((o) => [o, `${o} (${nf(ld.get(o) || 0)})`]))}
       <div class="lbl">สถานะ<div class="seg" data-seg="form-st" role="group" aria-label="สถานะ">${STATES.map((s) => `<button type="button" data-draft-st="${esc(s)}" aria-pressed="${e.state === s}"><span class="dot" style="background:${SC[s][0]};margin-right:6px"></span>${esc(s)}</button>`).join('')}</div></div>
+      </div>
     </div>`
     foot = `<button class="btn btn-p" data-act="save">บันทึก</button><button class="btn btn-ghost" data-act="cancel">ยกเลิก</button>`
   const title = S.edit.keyId ? `แก้ไข${S.edit.register ? 'หนังสือ' : 'เรื่อง'} ${esc(S.edit.id || '')}` : S.edit.register ? `ลงรับ${reg[S.edit.register]}` : 'รับเรื่องใหม่', [ox, oy] = S.fo || [0, 0]
@@ -1227,13 +1231,15 @@ document.addEventListener('click', (e) => {
   if (a === 'new' || a === 'edit') { const b = t.getBoundingClientRect(); S.fo = [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2] }
   if (a === 'new' && S.edit) { S.edit = null; return renderLayer() }
   if (a === 'new' && S.view === 'ledger' && S.reg !== 'record') { S.edit = { register: S.reg, topic: '', description: '', sender: '', bookNumber: '', bookDate: '', ref: '', acceptDate: iso(TODAY), officer: firstOfficer() }; return renderForm() }
-  if (a === 'new') { S.edit = { topic: '', description: '', reporter: '', address: '', contact: '', channel: CHANNELS[0] || '', district: '', subDistrict: '', type: '', subType: '', acceptDate: iso(TODAY), officer: firstOfficer(), state: STATES[0] || '' }; return renderForm() }
+  if (a === 'new') { S.edit = { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', type: '', subType: '', acceptDate: iso(TODAY), officer: firstOfficer(), state: STATES[0] || '' }; return renderForm() }
   if (a === 'edit') { S.edit = { ...find(S.open) }; return renderLayer() }
   if (a === 'cancel') { S.edit = null; return renderForm() }
   if (a === 'save') {
     const e = S.edit, err = {}, isDoc = !!e.register, need = (k, m) => { if (!String(e[k] || '').trim()) err[k] = m }
     if (!isDoc) {
       if (e.id && e.id.trim()) { const n = normId(e.id, e.acceptDate); if (!n) err.id = 'รูปแบบ 0123/2569'; else if (REC.some((x) => x.id === n && x.keyId !== e.keyId)) err.id = `เลข ${n} มีแล้ว`; else e.id = n } else e.id = ''
+      const must = { topic: 'ใส่หัวข้อ', ...(e.anon ? {} : { reporter: 'ใส่ชื่อผู้ร้อง' }), channel: 'เลือกช่องทาง', district: 'เลือกอำเภอ', type: 'เลือกประเภท' }
+      for (const [k, m] of Object.entries(must)) if (!String(e[k] ?? '').trim()) err[k] = m
     } else { if (e.bookDate && !isDate(e.bookDate)) err.bookDate = 'เลือกวันที่' }
     if (!isDate(e.acceptDate)) err.acceptDate = 'เลือกวันที่'
     if (Object.keys(err).length) { e.err = err; return renderLayer() }
