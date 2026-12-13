@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"flag"
 	"fmt"
 	"log"
@@ -74,7 +75,7 @@ func cors() gin.HandlerFunc {
 // auth rejects requests without the per-launch token (skipped when no token is set, e.g. local dev).
 func auth(token string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if token != "" && c.GetHeader("X-DRT-Token") != token {
+		if token != "" && subtle.ConstantTimeCompare([]byte(c.GetHeader("X-DRT-Token")), []byte(token)) != 1 {
 			c.AbortWithStatus(http.StatusUnauthorized)
 			return
 		}

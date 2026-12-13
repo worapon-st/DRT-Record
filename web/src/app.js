@@ -10,6 +10,11 @@ const TCOL = ['#3a6ea5', '#2a9d8f', '#e09f3e', '#d1495b', '#8d6e4f', '#5b9e5b', 
 const REC = [], DOCS = { report: [], 'extra-doc': [] }
 let SET = null, LOOK = [], STATUS = null, HIDDEN = new Set(), VER = ''
 const fill = (a, v) => { a.length = 0; a.push(...v) }
+// keys and เลขที่ go into attributes unescaped: keep only the characters they are made of (a crafted sheet cell can't break out)
+const safeKey = (s) => String(s ?? '').replace(/[^\w\-\/.:]/g, '')
+const clean = (l) => l.map((r) => ({ ...r, keyId: safeKey(r.keyId), id: safeKey(r.id), ...(r.register ? { register: safeKey(r.register) } : {}) }))
+// a colour goes into a style attribute: only a hex code is taken
+const hex = (c) => (/^#[0-9a-f]{3,8}$/i.test(c || '') ? c : '')
 const clear = (o) => { for (const k in o) delete o[k] }
 const uniq = (a) => [...new Set(a.filter(Boolean))]
 const lk = (kind) => LOOK.filter((l) => l.kind === kind).map((l) => l.value)
@@ -24,7 +29,7 @@ function derive() {
   clear(SUBS)
   for (const d of DISTRICTS) { const l = LOOK.filter((x) => x.kind === 'SubDistrict' && x.parent === d).map((x) => x.value); SUBS[d] = l.length ? l : (GEO.seeds[d] || []).map(([t]) => t) }
   fill(TYPES, uniq([...lk('Type'), ...REC.map((r) => r.type)]))
-  clear(TC); TYPES.forEach((t, i) => (TC[t] = SET.typeStyles?.[t]?.color || TCOL[i % TCOL.length]))
+  clear(TC); TYPES.forEach((t, i) => (TC[t] = hex(SET.typeStyles?.[t]?.color) || TCOL[i % TCOL.length]))
   // a sub-type sits under its type: the type saved on this device, else the pairs the records use
   clear(SUBT)
   const subs = uniq([...lk('SubType'), ...REC.map((r) => r.subType)]), pairs = new Set(REC.filter((r) => r.type && r.subType).map((r) => r.type + '|' + r.subType))
@@ -46,7 +51,7 @@ let SIG = ''
 async function loadAll() {
   const q = '?sort=acceptDate&order=desc'
   const [recs, rep, ext, look, st] = await Promise.all([api('/records' + q), api('/docs/report' + q), api('/docs/extra-doc' + q), api('/lookups'), api('/settings')])
-  fill(REC, recs); fill(DOCS.report, rep); fill(DOCS['extra-doc'], ext); LOOK = look; SET = st.settings
+  fill(REC, clean(recs)); fill(DOCS.report, clean(rep)); fill(DOCS['extra-doc'], clean(ext)); LOOK = look; SET = st.settings
   derive()
   const sig = [REC, DOCS.report, DOCS['extra-doc']].map((l) => l.length + ':' + l.reduce((m, r) => (r.updatedAt > m ? r.updatedAt : m), '')).join('|') + JSON.stringify(SET) + JSON.stringify(LOOK)
   const changed = sig !== SIG; SIG = sig; return changed
@@ -396,10 +401,10 @@ function donutBlock(list, [key, title, act, limit]) {
 }
 document.addEventListener('mouseover', (e) => {
   const t = e.target.closest?.('.donut [data-dk]'), box = e.target.closest?.('.donut')
-  document.querySelectorAll('.donut.hl').forEach((d) => { if (d !== box || !t) { d.classList.remove('hl'); d.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); const c = d.querySelector('.dc'); c.classList.remove('sel'); c.innerHTML = `<b class="num">${d.dataset.total}</b><span>เรื่อง</span>` } })
+  document.querySelectorAll('.donut.hl').forEach((d) => { if (d !== box || !t) { d.classList.remove('hl'); d.querySelectorAll('.on').forEach((x) => x.classList.remove('on')); const c = d.querySelector('.dc'); c.classList.remove('sel'); c.innerHTML = `<b class="num">${esc(d.dataset.total)}</b><span>เรื่อง</span>` } })
   if (!t) return
   box.classList.add('hl'); box.querySelectorAll('[data-dk]').forEach((x) => x.classList.toggle('on', x.dataset.dk === t.dataset.dk))
-  const c = box.querySelector('.dc'); c.classList.add('sel'); c.innerHTML = `<b class="num">${t.dataset.dv}</b><span class="dn">${t.dataset.dn}</span><span class="dp num">${t.dataset.dp}</span>`
+  const c = box.querySelector('.dc'); c.classList.add('sel'); c.innerHTML = `<b class="num">${esc(t.dataset.dv)}</b><span class="dn">${esc(t.dataset.dn)}</span><span class="dp num">${esc(t.dataset.dp)}</span>`
 })
 // smooth line through the month points (Catmull-Rom as cubic Béziers)
 function smooth(p) {
@@ -891,7 +896,7 @@ function renderPdf(fresh) {
 /* ================= settings ================= */
 const PAL = ['#3a6ea5', '#2a9d8f', '#e09f3e', '#d1495b', '#8d6e4f', '#5b9e5b', '#e07a5f', '#4a90b8', '#6b7a8f', '#b5835a', '#c0567a', '#3f8f6f']
 // sub-type colours are kept per device (Settings, subTypeStyles); a sub-type without one shows its type's colour
-const subCol = (t, x) => SET?.subTypeStyles?.[x]?.color || TC[t] || 'var(--t3)'
+const subCol = (t, x) => hex(SET?.subTypeStyles?.[x]?.color) || TC[t] || 'var(--t3)'
 const subName = (k) => k.slice(k.indexOf('|') + 1)
 const palette = (act, cur) => PAL.map((c) => `<button type="button" class="swb" data-${act}="${c}" aria-pressed="${c === cur}" style="background:${c}" aria-label="สี ${c}"></button>`).join('')
 const freeCol = () => PAL.find((c) => !Object.values(TC).includes(c)) || PAL[0]
@@ -1261,6 +1266,7 @@ document.addEventListener('click', (e) => {
   if (a === 'copygo') { closeModal(); let r = null
     return busy('กำลังย้ายข้อมูล', [['ส่งรายการไปชีตใหม่', async () => { r = await send('POST', '/sync/copy', { limit: 0 }); return `${nf(r.push.pushed)} รายการ` }], ['ดึงข้อมูลกลับมา', async () => { await loadAll(); return `${nf(REC.length)} เรื่อง` }]],
       'ย้ายเสร็จแล้ว', () => (r?.skipped?.length ? `ข้ามแท็บที่มีข้อมูลแล้ว: ${esc(r.skipped.join(', '))}` : 'ข้อมูลอยู่ในชีตใหม่แล้ว')).then(() => { pollStatus(); afterLoad() }) }
+  if (a === 'reload') return location.reload()
   if (a === 'update') return checkUpdate(true)
   if (a === 'updlater') { S.upd = null; return closeModal() }
   if (a === 'updgo') return runUpdate()
@@ -1504,7 +1510,7 @@ async function runUpdate() {
 async function boot() {
   try { VER = await appVersion() } catch {}
   try { await loadAll(); await pollStatus() } catch (e) {
-    $('view').innerHTML = `<div class="view"><section class="card" style="max-width:560px;margin:60px auto"><div class="card-h"><h2>เปิดข้อมูลในเครื่องไม่ได้</h2></div><p>${esc(errMsg(e))}</p><button class="btn btn-p" onclick="location.reload()">ลองใหม่</button></section></div>`
+    $('view').innerHTML = `<div class="view"><section class="card" style="max-width:560px;margin:60px auto"><div class="card-h"><h2>เปิดข้อมูลในเครื่องไม่ได้</h2></div><p>${esc(errMsg(e))}</p><button class="btn btn-p" data-act="reload">ลองใหม่</button></section></div>`
     return
   }
   setInterval(pollStatus, 5000); setInterval(syncText, 15e3)
