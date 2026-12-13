@@ -31,7 +31,7 @@ A full sample report (made-up data) is in [examples/report-2569.pdf](examples/re
 
 ## Install
 
-1. Download `DRT-Complain-Tracker_<version>_x64-setup.exe` from [Releases](https://github.com/worapon-st/DRT-Complain-tracker/releases/latest).
+1. Download `DRT-Complain-Tracker_<version>_x64-setup.exe` from [Releases](https://github.com/worapon-st/DRT-Record/releases/latest).
 2. Double-click it and follow the steps. No admin rights are needed for a "just me" install.
 3. The installer is not code-signed, so the first time Windows SmartScreen may say "Windows protected your PC". Click **More info → Run anyway**.
 

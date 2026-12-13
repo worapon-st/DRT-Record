@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const conf = JSON.parse(readFileSync(join(root, 'src-tauri', 'tauri.conf.json'), 'utf8'))
-const version = conf.version, repo = 'worapon-st/DRT-Complain-tracker'
+const version = conf.version, repo = 'worapon-st/DRT-Record'
 if (!conf.plugins?.updater?.pubkey) throw new Error('set plugins.updater.pubkey in src-tauri/tauri.conf.json first (README, "Releasing an update")')
 if (!process.env.TAURI_SIGNING_PRIVATE_KEY) throw new Error('set TAURI_SIGNING_PRIVATE_KEY to the private key file (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD if it has one)')
 

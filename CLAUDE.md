@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-GitHub repo: https://github.com/worapon-st/DRT-Complain-tracker.git
+GitHub repo: https://github.com/worapon-st/DRT-Record.git
 
 ## Commands
 
