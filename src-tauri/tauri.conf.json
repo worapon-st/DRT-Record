@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "DRT Complain Tracker",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "identifier": "th.go.drt.complaintracker",
   "build": {
     "frontendDist": "../web/dist",
@@ -26,7 +26,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "externalBin": ["binaries/drt-server"],
+    "externalBin": [
+      "binaries/drt-server"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -36,6 +38,17 @@
     ],
     "android": {
       "debugApplicationIdSuffix": ".debug"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "",
+      "endpoints": [
+        "https://github.com/worapon-st/DRT-Complain-tracker/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }
