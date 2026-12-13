@@ -704,5 +704,5 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
   .pfig .card,.pfig section{border:1px solid #e4e7ec}
   .pfig .grid{grid-template-columns:1fr!important}
   .pfig *{animation:none!important;transition:none!important}
-  .pfig .qhelp,.pfig .seg,.pfig button{display:none!important}
+  .pfig .qhelp,.pfig .seg,.pfig .card-h button,.pfig .zoom{display:none!important}
 }

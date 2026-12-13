@@ -860,7 +860,8 @@ function buildPrint(P) {
   const now = new Date()
   $('print').innerHTML = `<header class="report-h"><div><h1>รายงานสถิติเรื่องร้องเรียน ${pdfPerText()}</h1><p>ศูนย์ดำรงธรรม จังหวัดนครปฐม · ${S.district ? 'อ.' + esc(S.district) : 'ทุกอำเภอ'}${fCount() ? ' · ตามตัวกรองที่เลือก' : ''} · ${nf(list.length)} เรื่อง</p></div>
     <p class="when">ออกรายงาน ${now.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}<br>เวลา ${now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.</p></header>`
-    + parts.map((el) => `<div class="pfig">${el.outerHTML}</div>`).join('')
+    // a grid of cards (the map and its ranking) prints card by card, so no block is taller than a page
+    + parts.flatMap((el) => (el.matches('.grid') ? [...el.children] : [el])).map((el) => `<div class="pfig">${el.outerHTML}</div>`).join('')
   return parts.length
 }
 function closeModal() { const M = $('modal'); M.querySelectorAll('.scrim,.dlg').forEach((e) => e.classList.add('out')); setTimeout(() => !S.pdf && !S.ren && (M.innerHTML = ''), 200) }
