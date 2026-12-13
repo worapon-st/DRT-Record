@@ -155,6 +155,24 @@ const pickCtl = (k) => `<div class="seg" data-seg="${k}" data-pick="${k}" role="
   <button data-all="${k}" aria-pressed="${!S[k]}">${ALL[k]}</button>
   <span class="segsel" aria-pressed="${!!S[k]}"><select data-pickset="${k}" aria-label="เลือก">${OPTS[k]().map(([v, l]) => `<option value="${esc(v)}" ${(S[k] || S.last[k]) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></span></div>`
 const rangeBtn = () => `<button class="btn rngb ${S.range ? 'on' : ''}" id="rngb" data-act="range" aria-haspopup="dialog">${S.range ? `<span class="num">${rangeText()}</span><span class="x" data-act="rangeclear" title="ล้างช่วงวันที่" aria-label="ล้างช่วงวันที่">×</span>` : 'ช่วงวันที่'}</button>`
+const STEPS = ['รอรับเรื่อง', 'ระหว่างดำเนินการ', 'ยุติ']
+// the detail sheet's fields: one cell each, two to a row; a wide one (or a last odd one) takes the whole row
+function metaCells(rows) {
+  const on = rows.filter(([, v]) => v); let col = 0
+  return `<dl class="meta">${on.map(([k, v, wide], i) => { let w = wide || (i === on.length - 1 && col === 0) || (col === 0 && on[i + 1]?.[2]); if (w) col = 0; else col = 1 - col; return `<div class="${w ? 'w' : ''}"><dt>${k}</dt><dd>${v}</dd></div>` }).join('')}</dl>`
+}
+// the date-range popover's chart: the last 24 months, the chosen span in solid ink
+const rangeSrc = () => (S.view === 'ledger' && S.reg !== 'record' ? DOCS[S.reg] : REC.filter((r) => (!S.district || r.district === S.district) && passF(r)))
+function rangeBars() {
+  const P = $('pop').querySelector('.rpop'); if (!P) return
+  const f = $('r-from').value, t = $('r-to').value, [a, b] = f && t ? (f <= t ? [f, t] : [t, f]) : ['', '']
+  const src = rangeSrc(), c = countBy(src, (r) => r.acceptDate.slice(0, 7)), keys = []
+  for (let i = 23; i >= 0; i--) keys.push(iso(new Date(TODAY.getFullYear(), TODAY.getMonth() - i, 1)).slice(0, 7))
+  const mx = Math.max(1, ...keys.map((k) => c.get(k) || 0)), lab = (k) => `${MON[+k.slice(5) - 1]} ${String(be(k.slice(0, 4))).slice(2)}`
+  P.querySelector('.rbars').innerHTML = keys.map((k) => { const v = c.get(k) || 0, on = a && k >= a.slice(0, 7) && k <= b.slice(0, 7); return `<button data-rmon="${k}" class="${on ? 'on' : ''}" title="${lab(k)} · ${nf(v)} เรื่อง" aria-label="${lab(k)} ${nf(v)} เรื่อง"><i style="height:${v ? Math.max(6, (v / mx) * 100) : 0}%"></i></button>` }).join('')
+  P.querySelector('.rbars-l').innerHTML = `<span>${lab(keys[0])}</span><span>${lab(keys[11])}</span><span>${lab(keys[23])}</span>`
+  P.querySelector('#r-n').textContent = nf(a ? src.filter((r) => r.acceptDate >= a && r.acceptDate <= b).length : 0)
+}
 // quick ranges an office actually reports on; ปีงบประมาณ runs 1 Oct – 30 Sep
 const QUICK = () => {
   const t = iso(TODAY), y = TODAY.getFullYear(), m = TODAY.getMonth(), p2 = (n) => String(n).padStart(2, '0'), last = (yy, mm) => iso(new Date(Date.UTC(yy, mm + 1, 0)))
@@ -166,8 +184,14 @@ function openRange() {
   const b = $('rngb').getBoundingClientRect(), r = S.range || { from: `${S.year || TODAY.getFullYear()}-01-01`, to: iso(TODAY) }
   $('pop').innerHTML = `<div class="pop rpop" style="top:${b.bottom + 8}px;left:${Math.min(b.left, innerWidth - 340)}px;width:320px" role="dialog" aria-label="ช่วงวันที่">
     <div class="rq">${QUICK().map(([l, f, t]) => `<button class="opt" data-rq="${f}|${t}" aria-pressed="${!!S.range && S.range.from === f && S.range.to === t}">${l}</button>`).join('')}</div>
+    <div class="rbars" role="group" aria-label="จำนวนเรื่องรายเดือน กดแท่งเพื่อเลือกเดือน"></div><div class="rbars-l"></div>
+    <p class="rsum"><b class="num" id="r-n">0</b>เรื่องในช่วงนี้</p>
     <div class="rdates"><label>ตั้งแต่<input class="field" type="date" id="r-from" value="${r.from}" max="${iso(TODAY)}"></label><label>ถึง<input class="field" type="date" id="r-to" value="${r.to}" max="${iso(TODAY)}"></label></div>
     <div class="pop-f">${S.range ? '<button class="fclear" data-act="rangeclear">ล้าง</button>' : '<span></span>'}<button class="btn btn-p" data-act="rangeapply">ใช้ช่วงนี้</button></div></div>`
+  const P = $('pop').querySelector('.rpop')
+  P.addEventListener('input', rangeBars)
+  P.addEventListener('click', (e) => { const m = e.target.closest('[data-rmon]'); if (!m) return; e.stopPropagation(); const [y, mm] = m.dataset.rmon.split('-').map(Number), end = iso(new Date(y, mm, 0)); $('r-from').value = `${m.dataset.rmon}-01`; $('r-to').value = end < iso(TODAY) ? end : iso(TODAY); rangeBars() })
+  rangeBars()
 }
 function setRange(from, to) {
   if (from > to) [from, to] = [to, from]
@@ -630,18 +654,24 @@ function renderLayer() {
   if (isRec) {
     const a = days(r.acceptDate), late = isLate(r), done = r.state === 'ยุติ', span = Math.max(60, a + 10)
     const reps = replies().get(r.id) || []
-    body = `<div>${pill(r.state)}</div>
+    const si = STEPS.indexOf(r.state), yr = r.acceptDate.slice(0, 4), mo = +r.acceptDate.slice(5, 7) - 1
+    const near = r.subDistrict ? REC.filter((x) => x.subDistrict === r.subDistrict && x.district === r.district && x.acceptDate.startsWith(yr)) : []
+    const mc = MON.map((_, i) => near.filter((x) => +x.acceptDate.slice(5, 7) === i + 1).length), mmx = Math.max(1, ...mc)
+    body = `${si < 0 ? `<div>${pill(r.state)}</div>` : `<ol class="stsq" aria-label="สถานะ ${esc(r.state)}" style="--c:${SC[r.state][0]}">${STEPS.map((s, i) => `<li class="${i < si ? 'done' : i === si ? 'now' : ''}"><i></i><span>${s}</span></li>`).join('')}</ol>`}
       <div><h3>${esc(r.topic)}</h3><p class="desc">${esc(r.description)}</p></div>
       ${done ? '' : `<div><p class="sec">อายุเรื่อง <span class="num" style="color:${late ? 'var(--late)' : 'var(--fg)'}">${a} วัน</span></p>
         <div class="track ${late ? 'late' : ''}"><i style="width:${(a / span) * 100}%"></i><span class="m30" style="left:${(LATE / span) * 100}%"></span></div>
         <div class="track-l"><span>รับ ${fmt(r.acceptDate)}</span><span>${LATE} วัน</span><span>วันนี้</span></div></div>`}
-      <dl class="meta">${[['ผู้ร้อง', r.reporter], ['ที่อยู่', r.address], ['ติดต่อ', r.contact], ['ช่องทาง', r.channel], ['พื้นที่', `ต.${r.subDistrict} อ.${r.district}`], ['ประเภท', `<span class="tdot" style="background:${TC[r.type]}"></span>${esc(r.type)} · ${esc(r.subType)}`, 1], ['เจ้าหน้าที่', r.officer], ['วันที่รับ', fmt(r.acceptDate), 1], ['หมายเหตุ', r.remark]].filter(([, v]) => v).map(([k, v, raw]) => `<dt>${k}</dt><dd>${raw ? v : esc(v)}</dd>`).join('')}</dl>
+      ${metaCells([['ผู้ร้อง', esc(r.reporter)], ['ช่องทาง', esc(r.channel)], ['วันที่รับ', fmt(r.acceptDate)], ['เจ้าหน้าที่', esc(r.officer)], ['พื้นที่', r.subDistrict || r.district ? esc(`ต.${r.subDistrict} อ.${r.district}`) : ''], ['ประเภท', `<span class="tdot" style="background:${TC[r.type]}"></span>${esc(r.type)} · ${esc(r.subType)}`], ['ติดต่อ', esc(r.contact)], ['ที่อยู่', esc(r.address), 1], ['หมายเหตุ', esc(r.remark), 1]])}
+      ${near.length ? `<div class="near"><p class="sec">ต.${esc(r.subDistrict)} ปี ${be(yr)} <b class="num">${nf(near.length)}</b> เรื่อง · ประเภทเดียวกัน <b class="num">${nf(near.filter((x) => x.type === r.type).length)}</b></p>
+        <div class="mbars">${mc.map((c, i) => `<i class="${i === mo ? 'me' : ''} ${c ? '' : 'z'}" style="--h:${c ? Math.max(10, (c / mmx) * 100) : 0}%;--i:${i}" title="${MON[i]} · ${nf(c)} เรื่อง"></i>`).join('')}</div>
+        <div class="mbars-l">${MON.map((m, i) => `<span class="${i === mo ? 'me' : ''}">${m}</span>`).join('')}</div></div>` : ''}
       ${reps.length ? `<div><p class="sec"><span class="rep" style="margin:0 6px 0 0">ตอบแล้ว</span>หนังสือรายงานผล ${reps.length} ฉบับ</p><ul class="links">${reps.map((d) => `<li class="lk" data-open="${d.keyId}"><span class="id">${d.id}</span>${esc(d.bookNumber)} · ${fmt(d.acceptDate)}<span class="go">เปิด →</span></li>`).join('')}</ul></div>` : r.state === 'ยุติ' ? '<p class="sec" style="color:var(--prog)">ยุติแล้ว ยังไม่มีหนังสือรายงานผล</p>' : ''}`
     foot = `<button class="btn" data-act="edit">แก้ไข</button><span class="spacer"></span><button class="btn btn-danger" data-act="del">ลบเรื่องนี้</button>`
   } else {
     const rg = DOCS.report.includes(r) ? 'report' : 'extra-doc', of = rg === 'report' && recById().get(r.ref)
     body = `<div><span class="pill" style="--bgc:var(--ink-4);--fgc:var(--ink)">${esc(reg[rg])}</span></div><div><h3>${esc(r.topic)}</h3>${r.description ? `<p class="desc">${esc(r.description)}</p>` : ''}</div>
-      <dl class="meta">${[['ผู้ส่ง', esc(r.sender)], ['หนังสือที่', esc(r.bookNumber)], ['ลงวันที่', r.bookDate ? fmt(r.bookDate) : ''], [rg === 'report' ? 'ตอบเรื่อง' : 'สิ่งที่ส่งมาด้วย', of ? `<button class="reflink" data-open="${of.keyId}">${esc(r.ref)} · ${esc(of.topic)} →</button>` : esc(r.ref)], ['เจ้าหน้าที่', esc(r.officer)], ['วันที่รับ', fmt(r.acceptDate)]].filter(([, v]) => v).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`
+      ${metaCells([['ผู้ส่ง', esc(r.sender)], ['หนังสือที่', esc(r.bookNumber)], ['ลงวันที่', r.bookDate ? fmt(r.bookDate) : ''], ['วันที่รับ', fmt(r.acceptDate)], ['เจ้าหน้าที่', esc(r.officer)], [rg === 'report' ? 'ตอบเรื่อง' : 'สิ่งที่ส่งมาด้วย', of ? `<button class="reflink" data-open="${of.keyId}">${esc(r.ref)} · ${esc(of.topic)} →</button>` : esc(r.ref), 1]])}`
     foot = `<button class="btn" data-act="edit">แก้ไข</button><span class="spacer"></span><button class="btn btn-danger" data-act="del">ลบหนังสือนี้</button>`
   }
   const title = `<span class="id" style="font-size:14px;color:var(--fg)">${esc(r.id || 'รอเลขรับ')}</span>`
