@@ -16,6 +16,8 @@ import (
 type TypeStyle struct {
 	Color string `json:"color"`
 	Icon  string `json:"icon"`
+	// Parent is a sub-type's problem type (the sheet's SubType list has no such column).
+	Parent string `json:"parent,omitempty"`
 }
 
 // Settings are per-device. SheetURL must be the same on every device that shares records.

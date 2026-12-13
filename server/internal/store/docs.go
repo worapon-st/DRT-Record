@@ -208,6 +208,31 @@ func UpdateDoc(ctx context.Context, db *sql.DB, keyID string, d Doc, a Actor) (D
 	return out, err
 }
 
+// RestoreDoc brings back a letter deleted here (undo); rev is the rev the delete left.
+func RestoreDoc(ctx context.Context, db *sql.DB, keyID string, rev int64) (Doc, error) {
+	var out Doc
+	err := inTx(ctx, db, func(tx *sql.Tx) error {
+		cur, err := scanDoc(tx.QueryRowContext(ctx, "SELECT "+docCols+" FROM docs WHERE key_id = ?", keyID))
+		if errors.Is(err, sql.ErrNoRows) || (err == nil && cur.DeletedAt == "") {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if cur.Rev != rev {
+			return ErrConflict
+		}
+		at := now()
+		cur.Rev, cur.UpdatedAt, cur.DeletedAt = cur.Rev+1, at, ""
+		if _, err := tx.ExecContext(ctx, "UPDATE docs SET rev = ?, updated_at = ?, deleted_at = NULL WHERE key_id = ?", cur.Rev, at, keyID); err != nil {
+			return err
+		}
+		out = cur
+		return logAndQueue(ctx, tx, cur.Register, cur.KeyID, cur, "update", rev, Actor{}, at)
+	})
+	return out, err
+}
+
 // DeleteDoc soft-deletes keyID; rev must match the stored rev.
 func DeleteDoc(ctx context.Context, db *sql.DB, keyID string, rev int64, a Actor) error {
 	return inTx(ctx, db, func(tx *sql.Tx) error {

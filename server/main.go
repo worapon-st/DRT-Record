@@ -18,6 +18,7 @@ import (
 
 func main() {
 	dbPath := flag.String("db", "drt.db", "SQLite database path")
+	addr := flag.String("addr", "127.0.0.1:0", "listen address (a fixed port for running the frontend in a browser)")
 	token := flag.String("token", os.Getenv("DRT_TOKEN"), "per-launch auth token shared with the Tauri shell")
 	flag.Parse()
 
@@ -37,7 +38,7 @@ func main() {
 	go sy.Loop(context.Background())
 
 	// Random free port on loopback only; the shell reads it from the first stdout line.
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		log.Fatal(err)
 	}

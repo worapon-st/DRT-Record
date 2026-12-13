@@ -34,8 +34,10 @@ func Register(r gin.IRouter, db *sql.DB, onWrite func()) {
 	r.POST("/records", w(h.create))
 	r.PUT("/records/:keyId", w(h.update))
 	r.DELETE("/records/:keyId", w(h.remove))
+	r.POST("/records/:keyId/restore", w(h.restore)) // {rev}: undo a delete made here
 	r.GET("/lookups", h.lookups)
 	r.PUT("/lookups/:kind", w(h.putLookups)) // {values}: Type or SubType, pushed to the database tab
+	r.POST("/lookups/:kind/rename", w(h.rename)) // {from, to, type}: the name and every item that uses it
 
 	// The `report` and `extra-doc` letter registers. Bodies use the same {record, officer,
 	// reason} shape as /records, with a Doc as the record.
@@ -46,6 +48,7 @@ func Register(r gin.IRouter, db *sql.DB, onWrite func()) {
 	r.POST("/docs/:register", w(h.createDoc))
 	r.PUT("/docs/:register/:keyId", w(h.updateDoc))
 	r.DELETE("/docs/:register/:keyId", w(h.removeDoc))
+	r.POST("/docs/:register/:keyId/restore", w(h.restoreDoc))
 
 	r.GET("/stats", h.stats)
 }
@@ -277,6 +280,61 @@ func (h handler) remove(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true, "rev": req.Rev + 1})
+}
+
+// POST /records/:keyId/restore {rev} — brings back a record deleted here (undo).
+func (h handler) restore(c *gin.Context) {
+	var req struct {
+		Rev int64 `json:"rev"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	rec, err := store.RestoreRecord(c, h.db, c.Param("keyId"), req.Rev)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, rec)
+}
+
+func (h handler) restoreDoc(c *gin.Context) {
+	if _, ok := docRegister(c); !ok {
+		return
+	}
+	var req struct {
+		Rev int64 `json:"rev"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	d, err := store.RestoreDoc(c, h.db, c.Param("keyId"), req.Rev)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, d)
+}
+
+// POST /lookups/:kind/rename {from, to, type} — renames a list name and the items using it.
+func (h handler) rename(c *gin.Context) {
+	var req struct {
+		From string `json:"from"`
+		To   string `json:"to"`
+		Type string `json:"type"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	n, err := store.RenameValue(c, h.db, c.Param("kind"), req.From, req.To, req.Type)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"changed": n})
 }
 
 func (h handler) years(c *gin.Context) {
