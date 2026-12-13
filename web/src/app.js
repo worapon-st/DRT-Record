@@ -439,7 +439,7 @@ function statsBody(L) {
   const max = Math.max(1, ...cells.map(val))
   const box = one ? geoBox(GEO_SHAPES.districts[one]) : BOX_ALL, k = box[2] / 846
   const labels = one ? cells.map((c) => mapLabel(c.t, c.path, 14 * k, 8 * k, 500)).join('')
-    : level === 'sub' ? cells.map((c) => mapLabel(c.t, c.path, 9, 6.5, 500)).join('')
+    : level === 'sub' ? cells.map((c) => (PRINT ? mapLabel(c.t, c.path, 12, 10, 500) : mapLabel(c.t, c.path, 9, 6.5, 500))).join('') // on paper: only the names big enough to read
     : DISTRICTS.map((d) => mapLabel(d, GEO_SHAPES.districts[d], 15, 11, 600)).join('')
   const rows = level === 'district' ? DISTRICTS.map((d) => [d, disC.get(d) || 0, d]) : cells.map((c) => [one ? c.t : `${c.t} · ${c.d}`, val(c), c.d])
   rows.sort((a, b) => b[1] - a[1])

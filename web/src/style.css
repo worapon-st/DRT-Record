@@ -705,4 +705,13 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
   .pfig .grid{grid-template-columns:1fr!important}
   .pfig *{animation:none!important;transition:none!important}
   .pfig .qhelp,.pfig .seg,.pfig .card-h button,.pfig .zoom{display:none!important}
+  /* borders sit on the page edge otherwise, and the printer clips the right one */
+  #print{padding:0 2px}
+  /* headline tiles: four equal columns, labels on one line */
+  .pfig .skpis{grid-template-columns:repeat(4,1fr)}
+  .pfig .kpi{padding:14px 14px 12px}
+  .pfig .kpi .l{white-space:nowrap;gap:8px}
+  /* the map: only the type shown, no on-screen hints, and as big as the page allows */
+  .pfig .gt:not([aria-pressed=true]),.pfig .ramp .spacer ~ span{display:none!important}
+  .pfig .geo{height:720px}
 }
