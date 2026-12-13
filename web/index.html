@@ -1,13 +1,38 @@
 <!doctype html>
 <html lang="th">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>DRT Complain Tracker</title>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="/logo-1567.png">
+<title>ทะเบียนเรื่องร้องเรียน · ศูนย์ดำรงธรรม จังหวัดนครปฐม</title>
+</head>
+<body>
+<div id="setup" hidden></div>
+<div id="intro" hidden aria-hidden="true"><div class="ic"><img src="logo-1567.png" alt=""><b></b></div></div>
+<header class="top">
+  <a class="brand" id="brand" title="ศูนย์ดำรงธรรม จังหวัดนครปฐม"><img src="logo-1567.png" alt="ศูนย์ดำรงธรรม 1567 จังหวัดนครปฐม"></a>
+  <div class="navwrap"><span class="here" id="here" aria-hidden="true"></span>
+  <nav class="tabs" id="tabs">
+    <span class="ul" id="ul"></span>
+    <button data-go="overview" title="ภาพรวม (1)">ภาพรวม</button>
+    <button data-go="ledger" title="ทะเบียน (2)">ทะเบียน</button>
+    <button data-go="stats" title="สถิติ (3)">สถิติ</button>
+    <button data-go="settings" title="ตั้งค่า (4)">ตั้งค่า</button>
+  </nav></div>
+  <span class="spacer"></span>
+  <div class="ur"><button id="back" data-act="back" disabled aria-label="ย้อนกลับ">‹</button><button id="fwd" data-act="fwd" disabled aria-label="ไปข้างหน้า">›</button></div>
+  <button class="themeb" id="theme" data-act="theme" aria-pressed="false" aria-label="ธีมมืด" title="สลับธีมมืด / สว่าง (T)"></button>
+  <button class="sync" id="sync" data-act="sync" title="ซิงก์กับ Google Sheet ตอนนี้"><span class="dot"></span><span id="sync-t">ซิงก์แล้ว</span></button>
+  <button class="plus" id="plus" data-act="new" title="รับเรื่องใหม่ (N)" aria-label="รับเรื่องใหม่"></button>
+</header>
+<main id="view"></main>
+<div id="pop"></div>
+<div id="modal"></div>
+<div id="layer"></div>
+<div id="formL"></div>
+<div id="busy"></div>
+<div class="tip" id="tip"></div>
+<div id="print" aria-hidden="true"></div>
+<script type="module" src="/src/main.ts"></script>
+</body>
 </html>
