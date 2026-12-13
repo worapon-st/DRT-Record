@@ -42,7 +42,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERDNDAwNDMwNEVFMzczNzEKUldSeGMrTk9NQVJBM0xNRDhTK2VHWGQ5NWJ0QXd3QUZpZVR6M3N5UXdpZjlTdG56dkR5azNrbnUK",
       "endpoints": [
         "https://github.com/worapon-st/DRT-Record/releases/latest/download/latest.json"
       ],
