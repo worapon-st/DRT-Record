@@ -1,4 +1,4 @@
-<p align="center"><img src="src-tauri/icons/128x128@2x.png" width="112" alt=""></p>
+<p align="center"><img src="src-tauri/icons/128x128@2x.png" width="112" alt="DRT Complain Tracker icon"></p>
 
 <h1 align="center">DRT Complain Tracker</h1>
 
@@ -10,24 +10,24 @@ It replaces a Google Apps Script setup. There is no hosted server:
 
 The interface is in Thai. It is not tied to one agency: the complaint types, sub-types, officers, colours and icons are all set in Settings, so another office can use it with its own sheet.
 
-![The complaint register: overview, filters and the table](docs/screenshots/ledger.png)
+![The overview: this year's intake, closed, open and overdue, monthly bars and types](docs/screenshots/overview.png)
 
 ## Screenshots
 
-All screenshots use made-up test data. They show the 1.0 layout; version 1.1 has the new design from [redesign_frontendv2/](redesign_frontendv2) (open its `index.html` in a browser to try it with sample data).
+All screenshots use made-up test data.
 
 | | |
 |---|---|
-| ![A complaint open in the side panel, with its receiving stamp](docs/screenshots/record.png) | ![Statistics: headline numbers and monthly intake](docs/screenshots/statistics.png) |
-| **Item detail.** Click a row to open it beside the table; edit or delete from here. | **Statistics.** Headline numbers, monthly and yearly intake, trends, heatmap and totals. |
-| ![Map of complaints per ตำบล](docs/screenshots/map.png) | ![Choosing the figures for the PDF report](docs/screenshots/pdf-dialog.png) |
-| **Map.** Complaints per ตำบล or อำเภอ, for all types or one type. | **PDF report.** Tick the figures, or count only some values. |
-| ![First page of a PDF report](docs/screenshots/pdf-report.png) | ![The map page of a PDF report](docs/screenshots/pdf-map.png) |
-| **Printed report.** A4 portrait, numbered figures, export date top-right. | **Map in the report.** With the ตำบล ranked underneath. |
+| ![The complaint register: search, state tabs and the table](docs/screenshots/ledger.png) | ![A complaint open beside the table](docs/screenshots/record.png) |
+| **Register.** Search, state tabs with counts, filters, sortable columns, bulk changes. | **Item detail.** Its age against the 30-day line; pin, edit or delete. |
+| ![Statistics: headline numbers and the density map](docs/screenshots/statistics.png) | ![Map of complaints per ตำบล](docs/screenshots/map.png) |
+| **Statistics.** Headline numbers, map, monthly and yearly bars, trends, heatmap, totals. | **Map.** Complaints per ตำบล or อำเภอ, for all types or one type. |
+| ![Choosing the figures for the PDF report](docs/screenshots/pdf-dialog.png) | ![First page of a PDF report](docs/screenshots/pdf-report.png) |
+| **PDF report.** Tick the figures; a year, a month or a date range. | **Printed report.** A4 portrait, export date top-right, no figure split across pages. |
+| ![Settings: connection, lists and version](docs/screenshots/settings.png) | ![The overview in the dark theme](docs/screenshots/overview-dark.png) |
+| **Settings.** Sheet connection, type, sub-type and officer lists, version and updates. | **Dark theme.** Press `T` or the switch in the header. |
 
-![Settings: the Google Sheet connection](docs/screenshots/settings.png)
-
-**Settings.** Connect the Google Sheet, name the tabs, set how often to pull, and edit the type and officer lists.
+A full sample report (made-up data) is in [examples/report-2569.pdf](examples/report-2569.pdf).
 
 ## Install
 
@@ -41,12 +41,23 @@ IT teams that install software across many PCs can use the `.msi` from the same 
 
 ### Updates
 
-From version 1.1 the app updates itself; nobody has to reinstall.
-- On start it checks the latest GitHub release. When a newer version exists, a popup shows the version and what changed, with **อัปเดตเลย** (update now) and **ภายหลัง** (later).
-- **ตั้งค่า → เวอร์ชันโปรแกรม** shows the installed version and has a **ตรวจหาอัปเดต** (check for updates) button.
-- Updating downloads the new installer, closes the app, installs it and opens it again. The local data (`drt.db`) and the settings stay.
+From version 1.1 the app updates itself, so nobody has to download or reinstall anything. A PC on 1.0.x has no updater yet, so it needs the 1.1 installer once.
 
-A PC on 1.0.x has no updater yet, so it needs the 1.1 installer once.
+**For the people using the app:**
+1. Open the app as usual. A few seconds after it starts, it checks for a newer version.
+2. If there is one, a popup shows the new version number and what changed.
+3. Press **อัปเดตเลย** (update now). A bar shows the download; then the app closes, installs the new version and opens again by itself (about a minute). Press **ภายหลัง** (later) to keep working; the popup comes back the next time the app starts.
+4. To check by hand: **ตั้งค่า → เวอร์ชันโปรแกรม → ตรวจหาอัปเดต**. It says "เป็นรุ่นล่าสุดแล้ว" when there is nothing new.
+
+Records, settings and the sheet connection stay as they are. Changes not yet sent to the sheet are kept and sent after the restart.
+
+**วิธีอัปเดต (สำหรับเจ้าหน้าที่)**
+1. เปิดโปรแกรมตามปกติ ถ้ามีรุ่นใหม่ จะมีหน้าต่าง “มีโปรแกรมรุ่นใหม่” ขึ้นมาเอง
+2. กด **อัปเดตเลย** รอให้ดาวน์โหลดเสร็จ โปรแกรมจะปิดแล้วเปิดขึ้นใหม่เอง ไม่ต้องติดตั้งใหม่ ข้อมูลไม่หาย
+3. ถ้ายังไม่สะดวก กด **ภายหลัง** ครั้งหน้าที่เปิดโปรแกรมจะถามอีก
+4. ตรวจเองได้ที่ **ตั้งค่า → เวอร์ชันโปรแกรม → ตรวจหาอัปเดต**
+
+How the maintainer publishes an update is under [Releasing an update](#releasing-an-update).
 
 ## Features
 
