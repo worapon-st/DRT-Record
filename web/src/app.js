@@ -703,8 +703,9 @@ function renderForm() {
   let body, foot
     const e = S.edit, er = e.err || {}
     if (!e.register && e.anon === undefined) e.anon = ANONS.includes(String(e.reporter || '').trim())
+    const NEED = e.register ? [] : ['topic', 'reporter']
     const sel = (k, l, list, opt0) => `<label>${l}<select class="field ${er[k] ? 'bad' : ''}" data-draft="${k}">${opt0 ? `<option value="">${opt0}</option>` : ''}${list.map((v) => { const [val, lab] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(val)}" ${e[k] === val ? 'selected' : ''}>${esc(lab)}</option>` }).join('')}</select>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
-    const inp = (k, l, t = 'text', list = '') => `<label>${l}<input class="field ${er[k] ? 'bad' : ''}" type="${t}" data-draft="${k}" value="${esc(e[k])}" ${list ? `list="${list}" autocomplete="off"` : ''}>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
+    const inp = (k, l, t = 'text', list = '') => `<label>${l}<input class="field ${er[k] ? 'bad' : ''}" type="${t}" data-draft="${k}" value="${esc(e[k])}" ${NEED.includes(k) ? 'placeholder="ต้องกรอก"' : ''} ${list ? `list="${list}" autocomplete="off"` : ''}>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
     const ta = (k, l, rows = 4) => `<label>${l}<textarea class="field ${er[k] ? 'bad' : ''}" rows="${rows}" data-draft="${k}">${esc(e[k])}</textarea>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
     const ld = loadMap(), offs = OFFICERS.filter((o) => !S.off.has(o) || o === e.officer), least = Math.min(...offs.map((o) => ld.get(o) || 0))
     const idf = `<label>เลขที่<input class="field num ${er.id ? 'bad' : ''}" data-draft="id" value="${esc(e.id || '')}" placeholder="อัตโนมัติ · ${nextId(e.acceptDate)}" inputmode="numeric">${er.id ? `<span class="err">${er.id}</span>` : `<span class="hint">${e.keyId ? 'แก้ได้ ถ้าเลขผิด' : 'เว้นว่าง ระบบออกเลขให้ตอนซิงก์'}</span>`}</label>`
@@ -718,20 +719,16 @@ function renderForm() {
       <datalist id="senders">${SENDERS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
       ${e.register === 'report' ? `<datalist id="recids">${REC.filter((r) => r.id && r.state === 'ยุติ' && !replies().get(r.id)).slice(0, 300).map((r) => `<option value="${esc(r.id)}">${esc(r.topic)}</option>`).join('')}</datalist>` : ''}
     </div>` : `<div class="form">
-      <div class="fbox fbox-req"><p class="fbox-h">ต้องกรอก</p>
-      ${inp('topic', 'หัวข้อ')}
-      <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
-      <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS, 'เลือก')}</div>
-      <div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'เลือก')}${sel('type', 'ประเภท', TYPES, 'เลือก')}</div>
-      </div>
-      <div class="fbox fbox-opt"><p class="fbox-h">ไม่บังคับ · เว้นว่างได้</p>
       <div class="row">${idf}${inp('acceptDate', 'วันที่รับ', 'date')}</div>
+      ${inp('topic', 'หัวข้อ')}
       ${ta('description', 'รายละเอียด')}
+      <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
+      <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS, 'ต้องเลือก')}</div>
       <div class="row">${inp('address', 'ที่อยู่')}${inp('contact', 'ติดต่อ')}</div>
-      <div class="row">${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}${sel('subType', 'ประเภทย่อย', subOpts(e.type), 'ไม่ระบุ')}</div>
+      <div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'ต้องเลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>
+      <div class="row">${sel('type', 'ประเภท', TYPES, 'ต้องเลือก')}${sel('subType', 'ประเภทย่อย', subOpts(e.type), 'ไม่ระบุ')}</div>
       ${sel('officer', 'เจ้าหน้าที่ (งานค้าง)', offs.map((o) => [o, `${o} (${nf(ld.get(o) || 0)})`]))}
       <div class="lbl">สถานะ<div class="seg" data-seg="form-st" role="group" aria-label="สถานะ">${STATES.map((s) => `<button type="button" data-draft-st="${esc(s)}" aria-pressed="${e.state === s}"><span class="dot" style="background:${SC[s][0]};margin-right:6px"></span>${esc(s)}</button>`).join('')}</div></div>
-      </div>
     </div>`
     foot = `<button class="btn btn-p" data-act="save">บันทึก</button><button class="btn btn-ghost" data-act="cancel">ยกเลิก</button>`
   const title = S.edit.keyId ? `แก้ไข${S.edit.register ? 'หนังสือ' : 'เรื่อง'} ${esc(S.edit.id || '')}` : S.edit.register ? `ลงรับ${reg[S.edit.register]}` : 'รับเรื่องใหม่', [ox, oy] = S.fo || [0, 0]

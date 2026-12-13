@@ -391,10 +391,9 @@ dl.meta .nil{color:var(--t3)}
 .form label,.form .lbl{display:grid;gap:5px;font-size:12px;color:var(--t2);font-weight:500}
 .form .field{color:var(--fg);font-size:14px;font-weight:400;width:100%}
 .form .seg{justify-self:start}
-.form .fbox{display:grid;gap:14px;border:1px solid var(--line);border-radius:10px;padding:14px 14px 16px}
-.form .fbox-req{border-left:3px solid var(--ink)}
-.form .fbox-h{margin:0;font-size:12px;font-weight:600;color:var(--fg)}
-.form .fbox-opt .fbox-h{color:var(--t2);font-weight:500}
+.form .field::placeholder{color:var(--t3)}
+.form select.field:has(option[value=""]:checked){color:var(--t3)}
+.form select.field option{color:var(--fg)}
 .err{color:var(--late);font-size:12px;font-weight:400;animation:fade .25s var(--ease)}
 .field.bad{border-color:var(--late);animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
@@ -1401,24 +1400,21 @@ function renderForm() {
   let body, foot
     const e = S.edit, er = e.err || {}
     if (!e.register && e.anon === undefined) e.anon = ANONS.includes(String(e.reporter || '').trim())
+    const NEED = e.register ? [] : ['topic', 'reporter']
     const sel = (k, l, list, opt0) => `<label>${l}<select class="field ${er[k] ? 'bad' : ''}" data-draft="${k}">${opt0 ? `<option value="">${opt0}</option>` : ''}${list.map((v) => { const [val, lab] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(val)}" ${e[k] === val ? 'selected' : ''}>${esc(lab)}</option>` }).join('')}</select>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
-    const inp = (k, l, t = 'text') => `<label>${l}<input class="field ${er[k] ? 'bad' : ''}" type="${t}" data-draft="${k}" value="${esc(e[k])}">${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
+    const inp = (k, l, t = 'text') => `<label>${l}<input class="field ${er[k] ? 'bad' : ''}" type="${t}" data-draft="${k}" value="${esc(e[k])}" ${NEED.includes(k) ? 'placeholder="ต้องกรอก"' : ''}>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
     const ld = loadMap(), offs = OFFICERS.filter((o) => !S.off.has(o) || o === e.officer), least = Math.min(...offs.map((o) => ld.get(o) || 0))
     const idf = `<label>เลขที่<input class="field num ${er.id ? 'bad' : ''}" data-draft="id" value="${esc(e.id || '')}" placeholder="อัตโนมัติ · ${nextId(e.acceptDate)}" inputmode="numeric">${er.id ? `<span class="err">${er.id}</span>` : `<span class="hint">${e.keyId ? 'แก้ได้ ถ้าเลขผิด' : 'เว้นว่าง ระบบออกเลขให้ตอนซิงก์'}</span>`}</label>`
     body = `<div class="form">
-      <div class="fbox fbox-req"><p class="fbox-h">ต้องกรอก</p>
-      ${inp('topic', 'หัวข้อ')}
-      <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
-      <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS, 'เลือก')}</div>
-      <div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'เลือก')}${sel('type', 'ประเภท', TYPES, 'เลือก')}</div>
-      </div>
-      <div class="fbox fbox-opt"><p class="fbox-h">ไม่บังคับ · เว้นว่างได้</p>
       <div class="row">${idf}${inp('acceptDate', 'วันที่รับ', 'date')}</div>
+      ${inp('topic', 'หัวข้อ')}
       <label>รายละเอียด<textarea class="field" rows="4" data-draft="description">${esc(e.description)}</textarea></label>
-      <div class="row">${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}${sel('subType', 'ประเภทย่อย', SUBT[e.type] || [], 'ไม่ระบุ')}</div>
+      <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
+      <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS, 'ต้องเลือก')}</div>
+      <div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'ต้องเลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>
+      <div class="row">${sel('type', 'ประเภท', TYPES, 'ต้องเลือก')}${sel('subType', 'ประเภทย่อย', SUBT[e.type] || [], 'ไม่ระบุ')}</div>
       ${sel('officer', 'เจ้าหน้าที่ (งานค้าง)', offs.map((o) => [o, `${o} (${nf(ld.get(o) || 0)})`]))}
       <div class="lbl">สถานะ<div class="seg" data-seg="form-st" role="group" aria-label="สถานะ">${STATES.map((s) => `<button type="button" data-draft-st="${s}" aria-pressed="${e.state === s}"><span class="dot" style="background:${SC[s][0]};margin-right:6px"></span>${s}</button>`).join('')}</div></div>
-      </div>
     </div>`
     foot = `<button class="btn btn-p" data-act="save">บันทึก</button><button class="btn btn-ghost" data-act="cancel">ยกเลิก</button>`
   const title = S.edit.keyId ? `แก้ไขเรื่อง ${esc(S.edit.id || '')}` : 'รับเรื่องใหม่', [ox, oy] = S.fo || [0, 0]

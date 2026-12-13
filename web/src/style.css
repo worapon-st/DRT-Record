@@ -382,10 +382,9 @@ dl.meta .nil{color:var(--t3)}
 .form label,.form .lbl{display:grid;gap:5px;font-size:12px;color:var(--t2);font-weight:500}
 .form .field{color:var(--fg);font-size:14px;font-weight:400;width:100%}
 .form .seg{justify-self:start}
-.form .fbox{display:grid;gap:14px;border:1px solid var(--line);border-radius:10px;padding:14px 14px 16px}
-.form .fbox-req{border-left:3px solid var(--ink)}
-.form .fbox-h{margin:0;font-size:12px;font-weight:600;color:var(--fg)}
-.form .fbox-opt .fbox-h{color:var(--t2);font-weight:500}
+.form .field::placeholder{color:var(--t3)}
+.form select.field:has(option[value=""]:checked){color:var(--t3)}
+.form select.field option{color:var(--fg)}
 .err{color:var(--late);font-size:12px;font-weight:400;animation:fade .25s var(--ease)}
 .field.bad{border-color:var(--late);animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
