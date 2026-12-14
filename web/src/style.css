@@ -564,7 +564,7 @@ main{position:relative;z-index:1}
 .addtype.sub{grid-template-columns:1fr 190px auto}
 .addtype.sub .pal{grid-column:1/-1;grid-row:2}
 .addtype.sub .btn{grid-row:1;grid-column:3}
-.addtype.off{grid-template-columns:1fr auto}
+.addtype.off,.addtype.chan{grid-template-columns:1fr auto}
 .ren-ft{display:flex;align-items:center;gap:10px;margin:8px 0 12px;font-size:15px;flex-wrap:wrap}
 .ren-ft span{color:var(--t2);text-decoration:line-through}
 .ren-ft i{font-style:normal;color:var(--t3)}

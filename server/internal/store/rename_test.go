@@ -90,3 +90,29 @@ func TestRenameChangesItemsAndList(t *testing.T) {
 		t.Fatalf("outbox updates = %d, want 1", q)
 	}
 }
+
+// A channel renames like the other lists: the list entry and every record that uses it.
+func TestRenameChannel(t *testing.T) {
+	db, ctx := testDB(t), context.Background()
+	if _, err := PutLookupList(ctx, db, "Channel", []string{"สายด่วน", "ไปรษณีย์"}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := CreateRecord(ctx, db, Record{AcceptDate: "2026-01-02", Channel: "สายด่วน"}, Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := RenameValue(ctx, db, "Channel", "สายด่วน", "สายด่วน 1166", ""); err != nil || n != 1 {
+		t.Fatalf("renamed %d, %v", n, err)
+	}
+	if got, _ := GetRecord(ctx, db, r.KeyID); got.Channel != "สายด่วน 1166" {
+		t.Fatalf("channel = %q", got.Channel)
+	}
+	ls, _ := Lookups(ctx, db)
+	found := false
+	for _, l := range ls {
+		found = found || (l.Kind == "Channel" && l.Value == "สายด่วน 1166")
+	}
+	if !found {
+		t.Fatalf("list = %v", ls)
+	}
+}

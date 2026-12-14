@@ -963,10 +963,11 @@ const freeCol = () => PAL.find((c) => !Object.values(TC).includes(c)) || PAL[0]
 const LISTS = {
   type: { el: 'types', unit: 'ประเภท', kind: 'Type', items: () => (lk('Type').length ? lk('Type') : TYPES).map((t) => ({ k: t, name: t, col: TC[t], n: REC.filter((r) => r.type === t).length })) },
   sub: { el: 'subs', unit: 'ประเภทย่อย', kind: 'SubType', items: () => { const on = new Set(lk('SubType')); return Object.entries(SUBT).flatMap(([t, l]) => l.filter((x) => !on.size || on.has(x)).map((x) => ({ k: t + '|' + x, name: x, par: t, col: subCol(t, x), n: REC.filter((r) => (!t || r.type === t) && r.subType === x).length }))) } },
+  chan: { el: 'chans', unit: 'ช่องทาง', kind: 'Channel', items: () => CHANNELS.map((c) => ({ k: c, name: c, n: REC.filter((r) => r.channel === c).length })) },
   off: { el: 'offs', unit: 'เจ้าหน้าที่', kind: 'Officer', items: () => OFFICERS.map((o) => ({ k: o, name: o, n: [...REC, ...DOCS.report, ...DOCS['extra-doc']].filter((r) => r.officer === o).length })) },
 }
 // the list as it stands, to change one name in: the sheet's, or the names in use before the first sync
-const listNow = (kind) => { const L = LISTS[kind]; return lk(L.kind).length ? lk(L.kind) : kind === 'type' ? [...TYPES] : kind === 'sub' ? uniq(Object.values(SUBT).flat()) : [...OFFICERS] }
+const listNow = (kind) => { const L = LISTS[kind]; return lk(L.kind).length ? lk(L.kind) : kind === 'type' ? [...TYPES] : kind === 'sub' ? uniq(Object.values(SUBT).flat()) : kind === 'chan' ? [...CHANNELS] : [...OFFICERS] }
 function listRows(kind, fresh) {
   return LISTS[kind].items().map((it) => `<li class="lrow ${it.k === fresh ? 'new' : ''} ${kind === 'off' && S.off.has(it.k) ? 'off' : ''}" data-row="${esc(kind + '§' + it.k)}">
     ${it.col ? `<button type="button" class="swb" data-recolor="${esc(kind + '§' + it.k)}" style="background:${it.col}" aria-label="เปลี่ยนสี ${esc(it.name)}"></button>` : '<span></span>'}
@@ -975,15 +976,15 @@ function listRows(kind, fresh) {
     <span class="ct">${nf(it.n)} ${kind === 'off' ? 'รายการ' : 'เรื่อง'}</span><button type="button" class="x" data-remove="${esc(kind + '§' + it.k)}" aria-label="ลบ ${esc(it.name)}" title="เอาออกจากรายการ (เรื่องเดิมยังใช้ชื่อนี้)">×</button></li>`).join('')
 }
 const redrawList = (kind, fresh) => { const el = $(LISTS[kind].el); if (el) el.innerHTML = listRows(kind, fresh) }
-function redrawSettings() { ['type', 'sub', 'off'].forEach((k) => redrawList(k)); const c = $('conn'); if (c && !c.contains(document.activeElement)) c.innerHTML = connCard(); const p = $('new-sub-par'); if (p) p.innerHTML = TYPES.map((t) => `<option>${esc(t)}</option>`).join(''); thumbs() }
+function redrawSettings() { ['type', 'sub', 'chan', 'off'].forEach((k) => redrawList(k)); const c = $('conn'); if (c && !c.contains(document.activeElement)) c.innerHTML = connCard(); const p = $('new-sub-par'); if (p) p.innerHTML = TYPES.map((t) => `<option>${esc(t)}</option>`).join(''); thumbs() }
 // the add bar under each list: a name, a colour (and for a sub-type its type), one button
 const addBar = (kind) => `<div class="addtype ${kind}"><input class="field" id="new-${kind}" data-newname="${kind}" placeholder="ชื่อ${LISTS[kind].unit}ใหม่" aria-label="ชื่อ${LISTS[kind].unit}ใหม่">
   ${kind === 'sub' ? `<select class="field" id="new-sub-par" aria-label="อยู่ใต้ประเภท">${TYPES.map((t) => `<option>${esc(t)}</option>`).join('')}</select>` : ''}
-  ${kind === 'off' ? '' : `<div class="pal" role="group" aria-label="สี">${palette('newcol', S.newCol[kind])}</div>`}
+  ${kind === 'off' || kind === 'chan' ? '' : `<div class="pal" role="group" aria-label="สี">${palette('newcol', S.newCol[kind])}</div>`}
   <button type="button" class="btn btn-p" data-add="${kind}">เพิ่ม${LISTS[kind].unit}</button></div>`
 async function addItem(kind) {
   const i = $('new-' + kind), name = i.value.trim(), par = kind === 'sub' ? $('new-sub-par').value : ''
-  const taken = kind === 'type' ? TYPES.includes(name) : kind === 'sub' ? (SUBT[par] || []).includes(name) : OFFICERS.includes(name)
+  const taken = kind === 'type' ? TYPES.includes(name) : kind === 'sub' ? (SUBT[par] || []).includes(name) : kind === 'chan' ? CHANNELS.includes(name) : OFFICERS.includes(name)
   if (!name || taken) { i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad'); i.focus(); return toast(taken ? `มี "${name}" อยู่แล้ว` : `ใส่ชื่อ${LISTS[kind].unit}`) }
   try {
     if (kind === 'type') await saveSet({ typeStyles: { ...SET.typeStyles, [name]: { color: S.newCol.type, icon: '' } } })
@@ -1028,6 +1029,8 @@ async function applyRename(kind, k, from, to) {
     S.f.type = S.f.type.map((v) => (v === from ? to : v)); if (S.mapType === from) S.mapType = to
   } else if (kind === 'sub') {
     if (ss[from]) { ss[to] = ss[from]; delete ss[from] }
+  } else if (kind === 'chan') {
+    S.f.channel = S.f.channel.map((v) => (v === from ? to : v))
   } else {
     const i = off.indexOf(from); if (i >= 0) off[i] = to
     S.f.officer = S.f.officer.map((v) => (v === from ? to : v))
@@ -1054,11 +1057,12 @@ function connCard() {
 function settingsShell() {
   const sec = (id, h, p, body) => `<section class="card" id="${id}"><div class="card-h"><h2>${h}</h2></div>${p ? `<p>${p}</p>` : ''}${body}</section>`
   return `<div class="head"><h1>ตั้งค่า</h1></div><div class="set">
-    <nav id="setnav"><span class="bar" id="setbar"></span><a href="#s-conn">การเชื่อมต่อ</a><a href="#s-type">ประเภทเรื่อง</a><a href="#s-sub">ประเภทย่อย</a><a href="#s-off">เจ้าหน้าที่</a><a href="#s-app">เวอร์ชัน</a></nav>
+    <nav id="setnav"><span class="bar" id="setbar"></span><a href="#s-conn">การเชื่อมต่อ</a><a href="#s-type">ประเภทเรื่อง</a><a href="#s-sub">ประเภทย่อย</a><a href="#s-chan">ช่องทาง</a><a href="#s-off">เจ้าหน้าที่</a><a href="#s-app">เวอร์ชัน</a></nav>
     <div>
       ${sec('s-conn', 'การเชื่อมต่อ', '', `<div id="conn">${connCard()}</div>`)}
       ${sec('s-type', 'ประเภทเรื่อง', 'กดสีเพื่อเปลี่ยนสี · กดชื่อเพื่อเปลี่ยนชื่อ (เรื่องเดิมจะเปลี่ยนตาม)', `<ul class="lrows" id="types">${listRows('type')}</ul>${addBar('type')}`)}
       ${sec('s-sub', 'ประเภทย่อย', 'เรียงตามประเภทหลัก · กดชื่อเพื่อเปลี่ยนชื่อ', `<ul class="lrows" id="subs">${listRows('sub')}</ul>${addBar('sub')}`)}
+      ${sec('s-chan', 'ช่องทาง', 'ช่องทางที่รับเรื่อง · กดชื่อเพื่อเปลี่ยนชื่อ (เรื่องเดิมจะเปลี่ยนตาม)', `<ul class="lrows" id="chans">${listRows('chan')}</ul>${addBar('chan')}`)}
       ${sec('s-off', 'เจ้าหน้าที่', 'ปิดสวิตช์เพื่อซ่อนจากตัวเลือกและสถิติบนเครื่องนี้ · กดชื่อเพื่อแก้ชื่อ', `<ul class="lrows" id="offs">${listRows('off')}</ul>${addBar('off')}`)}
       ${sec('s-app', 'เวอร์ชันโปรแกรม', 'โปรแกรมตรวจหารุ่นใหม่เองทุกครั้งที่เปิด อัปเดตแล้วข้อมูลในเครื่องไม่หาย', `<div class="kv"><span>รุ่นที่ใช้อยู่</span><b class="num" style="font-weight:500">${esc(VER || '—')}</b>
         <span></span><div style="display:flex;gap:10px;align-items:center"><button class="btn" data-act="update">ตรวจหาอัปเดต</button><span id="upd-msg" style="color:var(--t2);font-size:13px"></span></div></div>`)}

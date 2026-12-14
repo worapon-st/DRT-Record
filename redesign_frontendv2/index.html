@@ -573,7 +573,7 @@ main{position:relative;z-index:1}
 .addtype.sub{grid-template-columns:1fr 190px auto}
 .addtype.sub .pal{grid-column:1/-1;grid-row:2}
 .addtype.sub .btn{grid-row:1;grid-column:3}
-.addtype.off{grid-template-columns:1fr auto}
+.addtype.off,.addtype.chan{grid-template-columns:1fr auto}
 .ren-ft{display:flex;align-items:center;gap:10px;margin:8px 0 12px;font-size:15px;flex-wrap:wrap}
 .ren-ft span{color:var(--t2);text-decoration:line-through}
 .ren-ft i{font-style:normal;color:var(--t3)}
@@ -1619,6 +1619,7 @@ const freeCol = () => PAL.find((c) => !Object.values(TC).includes(c)) || PAL[0]
 const LISTS = {
   type: { el: 'types', unit: 'ประเภท', items: () => TYPES.map((t) => ({ k: t, name: t, col: TC[t], n: REC.filter((r) => r.type === t).length })) },
   sub: { el: 'subs', unit: 'ประเภทย่อย', items: () => Object.entries(SUBT).flatMap(([t, l]) => l.map((x) => ({ k: t + '|' + x, name: x, par: t, col: subCol(t, x), n: REC.filter((r) => r.type === t && r.subType === x).length }))) },
+  chan: { el: 'chans', unit: 'ช่องทาง', items: () => CHANNELS.map((c) => ({ k: c, name: c, n: REC.filter((r) => r.channel === c).length })) },
   off: { el: 'offs', unit: 'เจ้าหน้าที่', items: () => OFFICERS.map((o) => ({ k: o, name: o, n: REC.filter((r) => r.officer === o).length })) },
 }
 function listRows(kind, fresh) {
@@ -1632,15 +1633,16 @@ const redrawList = (kind, fresh) => { const el = $(LISTS[kind].el); if (el) el.i
 // the add bar under each list: a name, a colour (and for a sub-type its type), one button
 const addBar = (kind) => `<div class="addtype ${kind}"><input class="field" id="new-${kind}" data-newname="${kind}" placeholder="ชื่อ${LISTS[kind].unit}ใหม่" aria-label="ชื่อ${LISTS[kind].unit}ใหม่">
   ${kind === 'sub' ? `<select class="field" id="new-sub-par" aria-label="อยู่ใต้ประเภท">${TYPES.map((t) => `<option>${esc(t)}</option>`).join('')}</select>` : ''}
-  ${kind === 'off' ? '' : `<div class="pal" role="group" aria-label="สี">${palette('newcol', S.newCol[kind])}</div>`}
+  ${kind === 'off' || kind === 'chan' ? '' : `<div class="pal" role="group" aria-label="สี">${palette('newcol', S.newCol[kind])}</div>`}
   <button type="button" class="btn btn-p" data-add="${kind}">เพิ่ม${LISTS[kind].unit}</button></div>`
 function addItem(kind) {
   const i = $('new-' + kind), name = i.value.trim(), par = kind === 'sub' ? $('new-sub-par').value : ''
-  const taken = kind === 'type' ? TYPES.includes(name) : kind === 'sub' ? SUBT[par].includes(name) : OFFICERS.includes(name)
+  const taken = kind === 'type' ? TYPES.includes(name) : kind === 'sub' ? SUBT[par].includes(name) : kind === 'chan' ? CHANNELS.includes(name) : OFFICERS.includes(name)
   if (!name || taken) { i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad'); i.focus(); return toast(taken ? `มี "${name}" อยู่แล้ว` : `ใส่ชื่อ${LISTS[kind].unit}`) }
   if (kind === 'type') { TYPES.push(name); TC[name] = S.newCol.type; SUBT[name] = ['อื่นๆ']; S.newCol.type = freeCol() }
   if (kind === 'sub') { SUBT[par].push(name); SUBC[par + '|' + name] = S.newCol.sub }
   if (kind === 'off') OFFICERS.push(name)
+  if (kind === 'chan') CHANNELS.push(name)
   i.value = ''
   redrawList(kind, kind === 'sub' ? par + '|' + name : name)
   if (kind === 'type') { $('new-sub-par').innerHTML = TYPES.map((t) => `<option>${esc(t)}</option>`).join(''); document.querySelectorAll('.addtype.type [data-newcol]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.newcol === S.newCol.type)) }
@@ -1676,17 +1678,20 @@ function applyRename(kind, k, from, to) {
     const [t] = k.split('|'), l = SUBT[t]; l[l.indexOf(from)] = to
     if (SUBC[k]) { SUBC[t + '|' + to] = SUBC[k]; delete SUBC[k] }
     REC.forEach((r) => r.type === t && r.subType === from && (r.subType = to))
+  } else if (kind === 'chan') {
+    CHANNELS[CHANNELS.indexOf(from)] = to
+    REC.forEach((r) => r.channel === from && (r.channel = to)); S.f.channel = S.f.channel.map((v) => (v === from ? to : v))
   } else {
     OFFICERS[OFFICERS.indexOf(from)] = to
     ;[...REC, ...DOCS.report, ...DOCS['extra-doc']].forEach((r) => r.officer === from && (r.officer = to))
     if (S.off.delete(from)) S.off.add(to); S.f.officer = S.f.officer.map((v) => (v === from ? to : v))
   }
-  redrawList('type'); redrawList('sub'); redrawList('off')
+  redrawList('type'); redrawList('sub'); redrawList('chan'); redrawList('off')
 }
 function settingsShell() {
   const sec = (id, h, p, body) => `<section class="card" id="${id}"><div class="card-h"><h2>${h}</h2></div>${p ? `<p>${p}</p>` : ''}${body}</section>`
   return `<div class="head"><h1>ตั้งค่า</h1></div><div class="set">
-    <nav id="setnav"><span class="bar" id="setbar"></span><a href="#s-conn">การเชื่อมต่อ</a><a href="#s-type">ประเภทเรื่อง</a><a href="#s-sub">ประเภทย่อย</a><a href="#s-off">เจ้าหน้าที่</a></nav>
+    <nav id="setnav"><span class="bar" id="setbar"></span><a href="#s-conn">การเชื่อมต่อ</a><a href="#s-type">ประเภทเรื่อง</a><a href="#s-sub">ประเภทย่อย</a><a href="#s-chan">ช่องทาง</a><a href="#s-off">เจ้าหน้าที่</a></nav>
     <div>
       ${sec('s-conn', 'การเชื่อมต่อ', '', `<div class="kv">
         <span>สถานะ</span><b style="display:flex;align-items:center;gap:8px;font-weight:500"><span class="dot"></span>เชื่อมต่อแล้ว · Apps Script</b>
@@ -1695,6 +1700,7 @@ function settingsShell() {
         <span></span><div style="display:flex;gap:8px"><button class="btn" data-act="test">ทดสอบการเชื่อมต่อ</button><button class="btn btn-ghost" data-act="toast">ย้ายไปชีตใหม่…</button></div></div>`)}
       ${sec('s-type', 'ประเภทเรื่อง', 'กดสีเพื่อเปลี่ยนสี · กดชื่อเพื่อเปลี่ยนชื่อ (เรื่องเดิมจะเปลี่ยนตาม)', `<ul class="lrows" id="types">${listRows('type')}</ul>${addBar('type')}`)}
       ${sec('s-sub', 'ประเภทย่อย', 'เรียงตามประเภทหลัก · กดชื่อเพื่อเปลี่ยนชื่อ', `<ul class="lrows" id="subs">${listRows('sub')}</ul>${addBar('sub')}`)}
+      ${sec('s-chan', 'ช่องทาง', 'ช่องทางที่รับเรื่อง · กดชื่อเพื่อเปลี่ยนชื่อ (เรื่องเดิมจะเปลี่ยนตาม)', `<ul class="lrows" id="chans">${listRows('chan')}</ul>${addBar('chan')}`)}
       ${sec('s-off', 'เจ้าหน้าที่', 'ปิดสวิตช์เพื่อซ่อนจากตัวเลือกและสถิติบนเครื่องนี้ · กดชื่อเพื่อแก้ชื่อ', `<ul class="lrows" id="offs">${listRows('off')}</ul>${addBar('off')}`)}
       <div style="height:40vh"></div>
     </div></div>`

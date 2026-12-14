@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// RenameValue renames one name of an editable list (Type, SubType or Officer) and every
+// RenameValue renames one name of an editable list (Type, SubType, Officer or Channel) and every
 // live item that uses it, each change queued like an edit, so the sheet gets the new name
 // too. For a SubType, typ limits the change to records of that problem type (a sub-type
 // name can sit under two types). The list keeps the old name while other items still use
@@ -20,7 +20,7 @@ func RenameValue(ctx context.Context, db *sql.DB, kind, from, to, typ string) (i
 	if from == "" || to == "" || from == to {
 		return 0, fmt.Errorf("%w: from and to must be two different names", ErrInvalid)
 	}
-	col := map[string]string{"Type": "type", "SubType": "sub_type", "Officer": "officer"}[kind]
+	col := map[string]string{"Type": "type", "SubType": "sub_type", "Officer": "officer", "Channel": "channel"}[kind]
 	n := 0
 	err := inTx(ctx, db, func(tx *sql.Tx) error {
 		where, args := col+" = ? AND deleted_at IS NULL", []any{from}
@@ -40,6 +40,8 @@ func RenameValue(ctx context.Context, db *sql.DB, kind, from, to, typ string) (i
 				r.Type = to
 			case "SubType":
 				r.SubType = to
+			case "Channel":
+				r.Channel = to
 			default:
 				r.Officer = to
 			}

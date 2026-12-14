@@ -9,7 +9,7 @@ import (
 
 // EditableLists are the lookup lists the app can change in Settings. They are written back
 // to the sheet's `database` tab, so every device gets the same names.
-var EditableLists = []string{"Type", "SubType", "Officer"}
+var EditableLists = []string{"Type", "SubType", "Officer", "Channel"}
 
 func editable(kind string) bool {
 	for _, k := range EditableLists {
