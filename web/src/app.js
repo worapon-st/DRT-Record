@@ -908,6 +908,11 @@ function buildPrint(P) {
   return parts.length
 }
 function closeModal() { const M = $('modal'); M.querySelectorAll('.scrim,.dlg').forEach((e) => e.classList.add('out')); setTimeout(() => !S.pdf && !S.ren && (M.innerHTML = ''), 200) }
+// the ตำบล choices follow the อำเภอ picked for the district totals (when that part prints only some)
+const pdfDist = () => { const d = S.pdf.pick.districts; return d?.size && S.pdf.sel.has('t:districts') ? d : null }
+const pdfSrc = (list, key) => { const d = key === 'subDistricts' && pdfDist(); return d ? list.filter((r) => d.has(r.district)) : list }
+// a picked ตำบล whose อำเภอ is no longer picked is dropped, so the PDF never prints a choice that isn't shown
+const pdfPrune = () => { const d = pdfDist(), p = S.pdf.pick.subDistricts; if (d && p) for (const v of [...p]) if (!d.has(v.split(' · ')[1] ?? '')) p.delete(v) }
 function closePdf() { S.pdf = null; const M = $('modal'); M.querySelectorAll('.scrim,.dlg').forEach((e) => e.classList.add('out')); setTimeout(() => !S.pdf && (M.innerHTML = ''), 200) }
 function renderPdf(fresh) {
   const M = $('modal'), list = pdfList(), P = S.pdf, sc = M.querySelector('.pdf-b')?.scrollTop || 0, still = fresh ? '' : 'animation:none'
@@ -924,7 +929,7 @@ function renderPdf(fresh) {
         const key = id.startsWith('t:') ? id.slice(2) : null, on = S.pdf.sel.has(id), pick = key && S.pdf.pick[key]
         return `<div class="part ${on ? 'on' : ''}"><div class="row"><label><input type="checkbox" data-pdfp="${id}" ${on ? 'checked' : ''}>${l}</label>
           ${key && on ? `<div class="seg sm" data-seg="pf${key}" role="group" aria-label="นับ">${['ทุกค่า', 'เฉพาะที่เลือก'].map((x, i) => `<button data-pdfm="${key}" data-v="${i}" aria-pressed="${!!pick === !!i}">${x}${i && pick ? `<span class="c">${pick.size}</span>` : ''}</button>`).join('')}</div>` : ''}</div>
-          ${pick && on ? `<div class="opts">${counts(list, key).map((r) => `<button class="opt" data-pdfv="${key}" data-fv="${esc(r.name)}" aria-pressed="${pick.has(r.name)}">${esc(r.name.replace(' · ', ' · อ.'))}<b>${nf(r.count)}</b></button>`).join('')}</div>` : ''}</div>` }).join('')}</div></div>
+          ${pick && on ? `<div class="opts">${counts(pdfSrc(list, key), key).map((r) => `<button class="opt" data-pdfv="${key}" data-fv="${esc(r.name)}" aria-pressed="${pick.has(r.name)}">${esc(shown(key, r.name))}<b>${nf(r.count)}</b></button>`).join('')}</div>` : ''}</div>` }).join('')}</div></div>
     <div class="acts" style="align-items:center"><span style="color:var(--t2);font-size:13px">${nf(S.pdf.sel.size)} จาก ${PDF_PARTS.length} รายการ</span><span class="spacer"></span>
       <button class="btn btn-ghost" data-act="pdfclose">ยกเลิก</button><button class="btn btn-p" data-act="pdfgo" ${pdfBlocked() ? 'disabled' : ''}>พิมพ์ / บันทึก PDF</button></div></div>`
   M.querySelector('.pdf-b').scrollTop = sc
@@ -1199,8 +1204,8 @@ document.addEventListener('click', (e) => {
     return commit(`เอา "${name}" ออกจากรายการ${L.unit}`, () => putList(L.kind, before.filter((v) => v !== name)), () => putList(L.kind, before)) }
   if (t.dataset.resolve) { const id = t.dataset.resolve, keep = t.dataset.keep; t.disabled = true
     return send('POST', `/sync/conflicts/${id}/resolve`, { keep }).then(async () => { toast(keep === 'sheet' ? 'ใช้ฉบับในชีตแล้ว' : 'ใช้ฉบับของเครื่องนี้แล้ว'); CONNKEY = ''; await loadAll().catch(() => {}); await pollStatus(); afterLoad() }, (e) => { t.disabled = false; toast(errMsg(e)) }) }
-  if (t.dataset.pdfm) { const k = t.dataset.pdfm; S.pdf.pick[k] = t.dataset.v === '1' ? new Set() : undefined; return renderPdf() }
-  if (t.dataset.pdfv) { const p = S.pdf.pick[t.dataset.pdfv], v = t.dataset.fv; p.has(v) ? p.delete(v) : p.add(v); return renderPdf() }
+  if (t.dataset.pdfm) { const k = t.dataset.pdfm; S.pdf.pick[k] = t.dataset.v === '1' ? new Set() : undefined; pdfPrune(); return renderPdf() }
+  if (t.dataset.pdfv) { const p = S.pdf.pick[t.dataset.pdfv], v = t.dataset.fv; p.has(v) ? p.delete(v) : p.add(v); pdfPrune(); return renderPdf() }
   if (t.dataset.all) return setScope(t.dataset.all, '')
   if (t.dataset.f) { const k = t.dataset.f, v = t.dataset.fv, a = S.f[k]; a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v); t.setAttribute('aria-pressed', a.includes(v)); return refresh() }
   if (t.dataset.unf) { const a = S.f[t.dataset.unf]; a.splice(a.indexOf(t.dataset.fv), 1); document.querySelectorAll(`.opt[data-f="${t.dataset.unf}"]`).forEach((o) => o.dataset.fv === t.dataset.fv && o.setAttribute('aria-pressed', false)); return refresh() }
@@ -1326,7 +1331,7 @@ document.addEventListener('change', (e) => {
     return commit(`${k === 'state' ? 'เปลี่ยนสถานะ' : 'มอบให้ ' + v} ${nf(n)} ${S.reg === 'record' ? 'เรื่อง' : 'ฉบับ'}${k === 'state' ? ' → ' + v : ''}`,
       async () => { for (const x of keys) await put(x, { [k]: v }) }, async () => { for (const [x, o] of before) await put(x, { [k]: o }) }) }
   if (t.id === 'set-sheet') return saveSet({ sheetUrl: t.value.trim() }).then(() => toast('บันทึกลิงก์ชีตแล้ว'), (e) => toast(errMsg(e)))
-  if (t.dataset.pdfp) { t.checked ? S.pdf.sel.add(t.dataset.pdfp) : S.pdf.sel.delete(t.dataset.pdfp); return renderPdf() }
+  if (t.dataset.pdfp) { t.checked ? S.pdf.sel.add(t.dataset.pdfp) : S.pdf.sel.delete(t.dataset.pdfp); pdfPrune(); return renderPdf() }
   if (t.dataset.draft && S.edit) {
     S.edit[t.dataset.draft] = t.value
     const dep = { district: ['subDistrict', (v) => SUBS[v] || []], type: ['subType', subOpts] }[t.dataset.draft]

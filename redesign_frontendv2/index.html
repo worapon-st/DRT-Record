@@ -1528,6 +1528,11 @@ function openPdf() { const y = S.year || String(TODAY.getFullYear()); S.pdf = { 
 const pdfPerText = () => { const P = S.pdf; if (P.per === 'month') { const [y, m] = P.month.split('-'); return `${MON[m - 1]} ${be(y)}` } if (P.per === 'range') { const o = S.range; S.range = { from: P.from, to: P.to }; const t = rangeText(); S.range = o; return t } return yearWord() }
 const pdfList = () => { const P = S.pdf, base = REC.filter((r) => (!S.district || r.district === S.district) && passF(r)); return P.per === 'month' ? base.filter((r) => r.acceptDate.startsWith(P.month)) : P.per === 'range' ? base.filter((r) => r.acceptDate >= P.from && r.acceptDate <= P.to) : scope() }
 function closeModal() { const M = $('modal'); M.querySelectorAll('.scrim,.dlg').forEach((e) => e.classList.add('out')); setTimeout(() => !S.pdf && !S.ren && (M.innerHTML = ''), 200) }
+// the ตำบล choices follow the อำเภอ picked for the district totals (when that part prints only some)
+const pdfDist = () => { const d = S.pdf.pick.districts; return d?.size && S.pdf.sel.has('t:districts') ? d : null }
+const pdfSrc = (list, key) => { const d = key === 'subDistricts' && pdfDist(); return d ? list.filter((r) => d.has(r.district)) : list }
+// a picked ตำบล whose อำเภอ is no longer picked is dropped, so the PDF never prints a choice that isn't shown
+const pdfPrune = () => { const d = pdfDist(), p = S.pdf.pick.subDistricts; if (d && p) for (const v of [...p]) if (!d.has(v.split(' · ')[1] ?? '')) p.delete(v) }
 function closePdf() { S.pdf = null; const M = $('modal'); M.querySelectorAll('.scrim,.dlg').forEach((e) => e.classList.add('out')); setTimeout(() => !S.pdf && (M.innerHTML = ''), 200) }
 function renderPdf(fresh) {
   const M = $('modal'), list = pdfList(), P = S.pdf, sc = M.querySelector('.pdf-b')?.scrollTop || 0, still = fresh ? '' : 'animation:none'
@@ -1544,7 +1549,7 @@ function renderPdf(fresh) {
         const key = id.startsWith('t:') ? id.slice(2) : null, on = S.pdf.sel.has(id), pick = key && S.pdf.pick[key]
         return `<div class="part ${on ? 'on' : ''}"><div class="row"><label><input type="checkbox" data-pdfp="${id}" ${on ? 'checked' : ''}>${l}</label>
           ${key && on ? `<div class="seg sm" data-seg="pf${key}" role="group" aria-label="นับ">${['ทุกค่า', 'เฉพาะที่เลือก'].map((x, i) => `<button data-pdfm="${key}" data-v="${i}" aria-pressed="${!!pick === !!i}">${x}${i && pick ? `<span class="c">${pick.size}</span>` : ''}</button>`).join('')}</div>` : ''}</div>
-          ${pick && on ? `<div class="opts">${counts(list, key).map((r) => `<button class="opt" data-pdfv="${key}" data-fv="${esc(r.name)}" aria-pressed="${pick.has(r.name)}">${esc(r.name.replace(' · ', ' · อ.'))}<b>${nf(r.count)}</b></button>`).join('')}</div>` : ''}</div>` }).join('')}</div></div>
+          ${pick && on ? `<div class="opts">${counts(pdfSrc(list, key), key).map((r) => `<button class="opt" data-pdfv="${key}" data-fv="${esc(r.name)}" aria-pressed="${pick.has(r.name)}">${esc(shown(key, r.name))}<b>${nf(r.count)}</b></button>`).join('')}</div>` : ''}</div>` }).join('')}</div></div>
     <div class="acts" style="align-items:center"><span style="color:var(--t2);font-size:13px">${nf(S.pdf.sel.size)} จาก ${PDF_PARTS.length} รายการ</span><span class="spacer"></span>
       <button class="btn btn-ghost" data-act="pdfclose">ยกเลิก</button><button class="btn btn-p" data-act="pdfgo" ${pdfBlocked() ? 'disabled' : ''}>พิมพ์ / บันทึก PDF</button></div></div>`
   M.querySelector('.pdf-b').scrollTop = sc
@@ -1791,8 +1796,8 @@ document.addEventListener('click', (e) => {
   if (t.dataset.pickf) { const a = S.f[t.dataset.pickf], v = t.dataset.fv; a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v); return refresh() }
   if (t.dataset.subq) { S.q = t.dataset.subq; S.reg = 'record'; S.st = ''; return go('ledger') }
   if (t.dataset.offtog) { const o = t.dataset.offtog, on = S.off.has(o); on ? S.off.delete(o) : S.off.add(o); t.setAttribute('aria-pressed', on); t.closest('.lrow').classList.toggle('off', !on); return }
-  if (t.dataset.pdfm) { const k = t.dataset.pdfm; S.pdf.pick[k] = t.dataset.v === '1' ? new Set() : undefined; return renderPdf() }
-  if (t.dataset.pdfv) { const p = S.pdf.pick[t.dataset.pdfv], v = t.dataset.fv; p.has(v) ? p.delete(v) : p.add(v); return renderPdf() }
+  if (t.dataset.pdfm) { const k = t.dataset.pdfm; S.pdf.pick[k] = t.dataset.v === '1' ? new Set() : undefined; pdfPrune(); return renderPdf() }
+  if (t.dataset.pdfv) { const p = S.pdf.pick[t.dataset.pdfv], v = t.dataset.fv; p.has(v) ? p.delete(v) : p.add(v); pdfPrune(); return renderPdf() }
   if (t.dataset.all) return setScope(t.dataset.all, '')
   if (t.dataset.f) { const k = t.dataset.f, v = t.dataset.fv, a = S.f[k]; a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v); t.setAttribute('aria-pressed', a.includes(v)); return refresh() }
   if (t.dataset.unf) { const a = S.f[t.dataset.unf]; a.splice(a.indexOf(t.dataset.fv), 1); document.querySelectorAll(`.opt[data-f="${t.dataset.unf}"]`).forEach((o) => o.dataset.fv === t.dataset.fv && o.setAttribute('aria-pressed', false)); return refresh() }
@@ -1885,7 +1890,7 @@ document.addEventListener('change', (e) => {
   if (t.dataset.bulk && t.value) { const k = t.dataset.bulk, v = t.value, list = [...S.pick].map(find).filter(Boolean), before = list.map((r) => [r, r[k]]), n = list.length
     S.pick.clear()
     return commit(`${k === 'state' ? 'เปลี่ยนสถานะ' : 'มอบให้ ' + v} ${nf(n)} เรื่อง${k === 'state' ? ' → ' + v : ''}`, () => list.forEach((r) => { r[k] = v; r.rev++ }), () => before.forEach(([r, o]) => { r[k] = o; r.rev-- })) }
-  if (t.dataset.pdfp) { t.checked ? S.pdf.sel.add(t.dataset.pdfp) : S.pdf.sel.delete(t.dataset.pdfp); return renderPdf() }
+  if (t.dataset.pdfp) { t.checked ? S.pdf.sel.add(t.dataset.pdfp) : S.pdf.sel.delete(t.dataset.pdfp); pdfPrune(); return renderPdf() }
   if (t.dataset.draft && S.edit) {
     S.edit[t.dataset.draft] = t.value
     const dep = { district: ['subDistrict', SUBS], type: ['subType', SUBT] }[t.dataset.draft]
