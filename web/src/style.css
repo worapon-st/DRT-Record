@@ -39,6 +39,9 @@
   --glow1:#2d1f0b; --glow2:#2a1213; --glow3:#291f0c; --top:rgb(29 21 20/.85); --hover:#231917; --empty:#251b19;
 }
 :root[data-org=ocpb] .brand img{border-radius:50%}
+/* the add form's register switch: full width, one third each */
+.regsw .seg{display:flex;width:100%}
+.regsw .seg button{flex:1}
 /* the theme change itself fades, not snaps */
 :root.theming *,:root.theming *::before,:root.theming *::after{transition:background-color .4s,border-color .4s,color .4s,fill .4s,stroke .4s!important}
 *{box-sizing:border-box}
@@ -70,8 +73,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .ur button:hover:not(:disabled){background:var(--muted);color:var(--fg)}
 .ur button:active:not(:disabled){transform:scale(.9)}
 .ur button:disabled{opacity:.3;cursor:default}
-.sync{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--t2);font-size:13px;cursor:pointer;padding:6px 10px;border-radius:6px;transition:background .15s}
-.sync:hover{background:var(--muted)}
+.sync{display:flex;align-items:center;gap:8px;height:34px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:13px;cursor:pointer;padding:0 12px;border-radius:8px;transition:background .15s,border-color .15s,transform .12s}
+.sync:hover{background:var(--muted);border-color:var(--line2)}
+.sync:active{transform:scale(.96)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--done);flex:none;display:inline-block;transition:background .3s}
 .sync.run .dot{background:var(--prog);animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.3}}

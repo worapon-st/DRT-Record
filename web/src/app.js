@@ -661,6 +661,7 @@ function renderLayer() {
   const L = $('layer')
   renderForm()
   if (!S.open) {
+    S.trail = []
     const sh = L.querySelector('.sheet')
     if (sh && !sh.classList.contains('out')) { sh.classList.add('out'); L.querySelectorAll('.scrim').forEach((s) => s.classList.add('out')); setTimeout(() => !S.open && (L.innerHTML = ''), 230) }
     return
@@ -697,7 +698,7 @@ function renderLayer() {
   const hadDlg = !!L.querySelector('.dlg')
   L.innerHTML = `<div class="scrim" data-act="close" style="${had ? 'animation:none' : ''}"></div>
     <aside class="sheet" style="${had ? 'animation:none' : ''}" role="dialog" aria-label="รายละเอียด">
-      <div class="sh-h"><b>${title}</b><span class="spacer"></span>${S.open ? `<button class="btn btn-ghost ${r.pin ? 'pin-on' : ''}" data-pin="${r.keyId}">${PIN}${r.pin ? 'ปักหมุดอยู่' : 'ปักหมุด'}</button>` : ''}<button class="btn btn-ghost" data-act="close" title="ปิด (Esc)">ปิด</button></div>
+      <div class="sh-h">${S.trail?.length ? `<button class="btn btn-ghost cardback" data-act="cardback" title="กลับไปรายการก่อนหน้า">‹ ${esc(find(S.trail.at(-1))?.id || 'กลับ')}</button>` : ''}<b>${title}</b><span class="spacer"></span>${S.open ? `<button class="btn btn-ghost ${r.pin ? 'pin-on' : ''}" data-pin="${r.keyId}">${PIN}${r.pin ? 'ปักหมุดอยู่' : 'ปักหมุด'}</button>` : ''}<button class="btn btn-ghost" data-act="close" title="ปิด (Esc)">ปิด</button></div>
       <div class="sh-b ${same ? '' : 'fresh'}" data-who="${esc(who)}">${body}</div><div class="sh-f">${foot}</div></aside>
     ${S.dlg ? dialogHTML(hadDlg) : ''}`
   L.querySelector('.sh-b').scrollTop = keepScroll
@@ -708,6 +709,11 @@ const nextId = (d = iso(TODAY)) => { const y = be(d.slice(0, 4)), mx = Math.max(
 const normId = (v, d) => { const m = v.trim().match(/^(\d{1,4})(?:\/(\d{4}))?$/); return m ? `${m[1].padStart(4, '0')}/${m[2] || be(d.slice(0, 4))}` : null }
 // sub-types offered for a type: its own, then the ones not yet under any type
 const subOpts = (t) => uniq([...(SUBT[t] || []), ...(SUBT[''] || [])])
+// a blank item for the add form; switching register there keeps the date, topic and detail
+function draftFor(rg, keep = {}) {
+  return rg === 'record' ? { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', province: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
+    : { register: rg, topic: '', description: '', sender: '', bookNumber: '', bookDate: '', ref: '', acceptDate: iso(TODAY), officer: firstOfficer(), ...keep }
+}
 function renderForm() {
   const F = $('formL'); $('plus').classList.toggle('on', !!S.edit)
   if (!S.edit) {
@@ -748,6 +754,8 @@ function renderForm() {
       ${e.state === WAIT ? `<label>เจ้าหน้าที่<input class="field" value="ยังไม่มอบหมาย · อยู่ในคิวรอรับเรื่อง" disabled></label>` : sel('officer', 'เจ้าหน้าที่ (งานค้าง)', offs.map((o) => [o, `${o} (${nf(ld.get(o) || 0)})`]), 'ยังไม่มอบหมาย')}
       <div class="lbl">สถานะ<div class="seg" data-seg="form-st" role="group" aria-label="สถานะ">${STATES.map((s) => `<button type="button" data-draft-st="${esc(s)}" aria-pressed="${e.state === s}"><span class="dot" style="background:${SC[s][0]};margin-right:6px"></span>${esc(s)}</button>`).join('')}</div></div>
     </div>`
+    // a new item: one switch picks the register, the form below follows it
+    if (!e.keyId) body = body.replace('<div class="form">', `<div class="form"><div class="regsw"><div class="seg" data-seg="form-reg" role="group" aria-label="ลงรับเป็น">${[['record', 'เรื่องร้องเรียน'], ['report', 'หนังสือรายงานผล'], ['extra-doc', 'หนังสือเข้าอื่น']].map(([v, l]) => `<button type="button" data-draft-reg="${v}" aria-pressed="${(e.register || 'record') === v}">${l}</button>`).join('')}</div></div>`)
     foot = `<button class="btn btn-p" data-act="save">บันทึก</button><button class="btn btn-ghost" data-act="cancel">ยกเลิก</button>`
   const title = S.edit.keyId ? `แก้ไข${S.edit.register ? 'หนังสือ' : 'เรื่อง'} ${esc(S.edit.id || '')}` : S.edit.register ? `ลงรับ${reg[S.edit.register]}` : 'รับเรื่องใหม่', [ox, oy] = S.fo || [0, 0]
   F.innerHTML = `<div class="scrim" data-act="cancel" style="z-index:38;${had ? 'animation:none' : ''}"></div>
@@ -1199,7 +1207,7 @@ document.addEventListener('pointerdown', (e) => {
 })
 document.addEventListener('click', (e) => {
   if ($('pop').firstChild && !e.target.closest('.pop,#fbtn,.palpop,[data-recolor],.stpop,[data-stc],#rngb')) { if ($('pop').querySelector('.palpop,.stpop')) $('pop').innerHTML = ''; else closeFilter() }
-  const t = e.target.closest('[data-go],[data-set],[data-act],[data-open],[data-sort],[data-jump],[data-draft-st],[data-draft-anon],[data-draft-prov],[data-cell],[data-go-area],[data-all],[data-f],[data-unf],[data-pickf],[data-subq],[data-offtog],[data-pdfm],[data-pdfv],[data-pin],[data-recolor],[data-newcol],[data-setcol],[data-rename],[data-add],[data-chk],[data-chkall],[data-chkcell],[data-stc],[data-stset],[data-offjump],[data-rq],[data-pdfper],[data-remove],[data-resolve]')
+  const t = e.target.closest('[data-go],[data-set],[data-act],[data-open],[data-sort],[data-jump],[data-draft-st],[data-draft-anon],[data-draft-prov],[data-draft-reg],[data-cell],[data-go-area],[data-all],[data-f],[data-unf],[data-pickf],[data-subq],[data-offtog],[data-pdfm],[data-pdfv],[data-pin],[data-recolor],[data-newcol],[data-setcol],[data-rename],[data-add],[data-chk],[data-chkall],[data-chkcell],[data-stc],[data-stset],[data-offjump],[data-rq],[data-pdfper],[data-remove],[data-resolve]')
   if (!t) return
   if (t.dataset.go) return go(t.dataset.go)
   if (t.dataset.pin) { const r = find(t.dataset.pin), k = r.keyId, old = r.pin || '', v = old ? '' : 'ปักหมุด'; S.flash = k; return commit(`${v ? 'ปักหมุด' : 'เลิกปักหมุด'} ${r.id || r.topic}`, () => put(k, { pin: v }), () => put(k, { pin: old })) }
@@ -1243,7 +1251,9 @@ document.addEventListener('click', (e) => {
     return refresh()
   }
   if (t.dataset.sort) { const k = t.dataset.sort; S.desc = S.sort === k ? !S.desc : true; S.sort = k; return renderRows() }
-  if (t.dataset.open) { S.open = t.dataset.open; S.edit = null; if (S.view === 'ledger') { S.sel = S.list.findIndex((r) => r.keyId === S.open); renderRows() } return renderLayer() }
+  // a link inside the card (the complaint a letter answers, its reply letters) remembers the card it came from
+  if (t.dataset.open) { const from = t.closest('.sheet') && S.open && S.open !== t.dataset.open ? S.open : null; S.trail = from ? [...(S.trail || []), from] : []; S.open = t.dataset.open; S.edit = null; if (S.view === 'ledger') { S.sel = S.list.findIndex((r) => r.keyId === S.open); renderRows() } return renderLayer() }
+  if (t.dataset.draftReg) { const e = S.edit, rg = t.dataset.draftReg; if (!e || (e.register || 'record') === rg) return; S.edit = draftFor(rg, { topic: e.topic, description: e.description, acceptDate: e.acceptDate }); return renderForm() }
   if (t.dataset.draftProv) { S.edit.other = t.dataset.draftProv === '1'; if (S.edit.other && S.edit.province === OTHER_PROV) S.edit.province = ''; if (S.edit.err) delete S.edit.err.district; return renderForm() }
   if (t.dataset.draftAnon) { S.edit.anon = t.dataset.draftAnon === '1'; return renderForm() }
   if (t.dataset.draftSt) { const was = S.edit.state === WAIT; S.edit.state = t.dataset.draftSt; if (was !== (S.edit.state === WAIT)) return renderForm(); t.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === t)); return thumbs() }
@@ -1259,8 +1269,7 @@ document.addEventListener('click', (e) => {
   if (a === 'close') { S.open = null; S.edit = null; S.dlg = null; return renderLayer() }
   if (a === 'new' || a === 'edit') { const b = t.getBoundingClientRect(); S.fo = [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2] }
   if (a === 'new' && S.edit) { S.edit = null; return renderLayer() }
-  if (a === 'new' && S.view === 'ledger' && S.reg !== 'record') { S.edit = { register: S.reg, topic: '', description: '', sender: '', bookNumber: '', bookDate: '', ref: '', acceptDate: iso(TODAY), officer: firstOfficer() }; return renderForm() }
-  if (a === 'new') { S.edit = { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', province: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '' }; return renderForm() }
+  if (a === 'new') { S.edit = draftFor(S.view === 'ledger' ? S.reg : 'record'); return renderForm() }
   if (a === 'edit') { S.edit = { ...find(S.open) }; return renderLayer() }
   if (a === 'cancel') { S.edit = null; return renderForm() }
   if (a === 'save') {
@@ -1330,6 +1339,7 @@ document.addEventListener('click', (e) => {
   if (a === 'pdfnone') { S.pdf.sel.clear(); return renderPdf() }
   if (a === 'pdfgo') { const per = pdfPerText(), cnt = pdfList().length, n = buildPrint(S.pdf); closePdf()
     return busy('กำลังสร้าง PDF', [['คำนวณสถิติ ' + per, `${nf(cnt)} เรื่อง`, 300], ['จัดหน้า A4', `${n} แผนภูมิ`, 300]], 'พร้อมพิมพ์', 'เลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์').then(() => setTimeout(() => print(), 200)) }
+  if (a === 'cardback') { S.open = (S.trail || []).pop() || null; if (S.open && !find(S.open)) S.open = null; S.edit = null; if (S.open && S.view === 'ledger') { S.sel = S.list.findIndex((r) => r.keyId === S.open); renderRows() } return renderLayer() }
   if (a === 'back') return travel(HIST, FWD)
   if (a === 'fwd') return travel(FWD, HIST)
   if (a === 'test') { let title = ''
