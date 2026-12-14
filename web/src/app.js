@@ -170,6 +170,7 @@ const ALL = { year: 'ทุกปี', district: 'ทุกอำเภอ' }
 const pickCtl = (k) => `<div class="seg" data-seg="${k}" data-pick="${k}" role="group" aria-label="${ALL[k]}">
   <button data-all="${k}" aria-pressed="${!S[k]}">${ALL[k]}</button>
   <span class="segsel" aria-pressed="${!!S[k]}"><select data-pickset="${k}" aria-label="เลือก">${OPTS[k]().map(([v, l]) => `<option value="${esc(v)}" ${(S[k] || S.last[k]) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></span></div>`
+const BROOM = '<svg class="broom" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 3.5 12 11"/><path d="M9.2 9.6 14.4 14.8"/><path d="M9.2 9.6c-2 .4-4.6 2-5.7 4.6l-1 2.6 2.2-.4-.9 2.4 2.4-.6-.6 2.4 2.6-1c2.6-1.1 4.2-3.7 4.6-5.7"/></svg>'
 const rangeBtn = () => `<button class="btn rngb ${S.range ? 'on' : ''}" id="rngb" data-act="range" aria-haspopup="dialog">${S.range ? `<span class="num">${rangeText()}</span><span class="x" data-act="rangeclear" title="ล้างช่วงวันที่" aria-label="ล้างช่วงวันที่">×</span>` : 'ช่วงวันที่'}</button>`
 const STEPS = ['รอรับเรื่อง', 'ระหว่างดำเนินการ', 'ยุติ']
 // a record still in the queue: nobody is assigned yet
@@ -204,7 +205,7 @@ function openRange() {
     <div class="rbars" role="group" aria-label="จำนวนเรื่องรายเดือน กดแท่งเพื่อเลือกเดือน"></div><div class="rbars-l"></div>
     <p class="rsum"><b class="num" id="r-n">0</b>เรื่องในช่วงนี้</p>
     <div class="rdates"><label>ตั้งแต่<input class="field" type="date" id="r-from" value="${r.from}" max="${iso(TODAY)}"></label><label>ถึง<input class="field" type="date" id="r-to" value="${r.to}" max="${iso(TODAY)}"></label></div>
-    <div class="pop-f">${S.range ? '<button class="fclear" data-act="rangeclear">ล้าง</button>' : '<span></span>'}<button class="btn btn-p" data-act="rangeapply">ใช้ช่วงนี้</button></div></div>`
+    <div class="pop-f">${S.range ? `<button class="fclear" data-act="rangeclear">${BROOM}ล้าง</button>` : '<span></span>'}<button class="btn btn-p" data-act="rangeapply">ใช้ช่วงนี้</button></div></div>`
   const P = $('pop').querySelector('.rpop')
   P.addEventListener('input', rangeBars)
   P.addEventListener('click', (e) => { const m = e.target.closest('[data-rmon]'); if (!m) return; e.stopPropagation(); const [y, mm] = m.dataset.rmon.split('-').map(Number), end = iso(new Date(y, mm, 0)); $('r-from').value = `${m.dataset.rmon}-01`; $('r-to').value = end < iso(TODAY) ? end : iso(TODAY); rangeBars() })
@@ -649,7 +650,7 @@ function openFilter() {
   P.innerHTML = `<div class="pop" role="dialog" aria-label="ตัวกรอง" style="top:${b.bottom + 8}px;right:${Math.max(12, innerWidth - b.right)}px">
     ${facetsHere().map((k) => { const [label, vals] = FACETS[k], c = countBy(base, (r) => r[k])
       return `<div class="facet"><h3>${label}</h3><div class="opts">${vals().map((v) => `<button class="opt" data-f="${k}" data-fv="${esc(v)}" aria-pressed="${S.f[k].includes(v)}">${k === 'type' ? `<span class="sw" style="background:${TC[v]}"></span>` : k === 'state' ? `<span class="sw" style="background:${SC[v][0]}"></span>` : ''}${esc(v)}<b>${nf(c.get(v) || 0)}</b></button>`).join('')}</div></div>` }).join('')}
-    <div class="pop-f"><button class="btn btn-ghost" data-act="fclear">ล้างทั้งหมด</button><button class="btn btn-p" data-act="fdone">เสร็จ</button></div></div>`
+    <div class="pop-f"><button class="btn btn-ghost" data-act="fclear">${BROOM}ล้างทั้งหมด</button><button class="btn btn-p" data-act="fdone">เสร็จ</button></div></div>`
 }
 function closeFilter() { const p = $('pop').firstChild; if (!p) return; p.classList.add('out'); setTimeout(() => ($('pop').innerHTML = ''), 150) }
 
@@ -1245,7 +1246,7 @@ function syncHead() {
   const n = fCount(), fb = $('fbtn')
   if (fb) { fb.classList.toggle('on', !!n); $('fbadge').innerHTML = n ? `<span class="badge">${n}</span>` : '' }
   const fc = $('fchips')
-  if (fc) fc.innerHTML = facetsHere().flatMap((k) => S.f[k].map((v) => `<span class="fchip"><span>${FACETS[k][0]}:</span>${esc(v)}<button data-unf="${k}" data-fv="${esc(v)}" aria-label="เอาออก">×</button></span>`)).join('') + (n ? '<button class="fclear" data-act="fclear">ล้างตัวกรอง</button>' : '')
+  if (fc) fc.innerHTML = facetsHere().flatMap((k) => S.f[k].map((v) => `<span class="fchip"><span>${FACETS[k][0]}:</span>${esc(v)}<button data-unf="${k}" data-fv="${esc(v)}" aria-label="เอาออก">×</button></span>`)).join('') + (n ? '<button class="fclear" data-act="fclear">' + BROOM + 'ล้างตัวกรอง</button>' : '')
   thumbs()
 }
 const setScope = (k, v) => { if (k === 'year') S.range = null; S[k] = v; if (v) S.last[k] = v; refresh() }

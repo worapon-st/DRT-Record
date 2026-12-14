@@ -164,6 +164,9 @@ select option{color:var(--fg);background:var(--card)}
 .fchip button:hover{background:var(--ink-3)}
 .fclear{border:0;background:none;color:var(--t2);font-size:12px;cursor:pointer;padding:0 8px;border-radius:6px}
 .fclear:hover{color:var(--late)}
+.fclear,[data-act=fclear]{display:inline-flex;align-items:center;gap:5px}
+.broom{flex:none;transform-origin:70% 30%;transition:transform .25s}
+[data-act=fclear]:hover .broom,[data-act=rangeclear]:hover .broom{transform:rotate(-14deg)}
 @keyframes pop-in{from{transform:scale(.5);opacity:0}}
 
 /* ---------- page ---------- */
