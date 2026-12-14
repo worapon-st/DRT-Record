@@ -62,7 +62,9 @@ function derive() {
 let SIG = ''
 async function loadAll() {
   const q = '?sort=acceptDate&order=desc'
+  const org = ORG.id
   const [recs, rep, ext, look, st] = await Promise.all([api('/records' + q), api('/docs/report' + q), api('/docs/extra-doc' + q), api('/lookups'), api('/settings')])
+  if (org !== ORG.id) return false
   fill(REC, clean(recs)); fill(DOCS.report, clean(rep)); fill(DOCS['extra-doc'], clean(ext)); LOOK = look; SET = st.settings
   derive()
   const sig = [REC, DOCS.report, DOCS['extra-doc']].map((l) => l.length + ':' + l.reduce((m, r) => (r.updatedAt > m ? r.updatedAt : m), '')).join('|') + JSON.stringify(SET) + JSON.stringify(LOOK)
@@ -709,10 +711,47 @@ const nextId = (d = iso(TODAY)) => { const y = be(d.slice(0, 4)), mx = Math.max(
 const normId = (v, d) => { const m = v.trim().match(/^(\d{1,4})(?:\/(\d{4}))?$/); return m ? `${m[1].padStart(4, '0')}/${m[2] || be(d.slice(0, 4))}` : null }
 // sub-types offered for a type: its own, then the ones not yet under any type
 const subOpts = (t) => uniq([...(SUBT[t] || []), ...(SUBT[''] || [])])
+/* ================= the how-to at the end of Settings ================= */
+const GUIDE = (app) => `<div class="guide">
+  <section><h3>1. เริ่มใช้ครั้งแรก: เชื่อมต่อ Google Sheet</h3><ol>
+    <li>ทำสำเนาชีตแม่แบบใน Google Drive <b>หนึ่งชีตต่อหนึ่งหน่วยงาน</b></li>
+    <li>กด <b>เปลี่ยนชีต / เชื่อมต่อใหม่…</b> ด้านบน แล้ววางลิงก์ชีตกับรหัสเชื่อมต่อ</li>
+    <li>กด <b>ทดสอบการเชื่อมต่อ</b> จนขึ้นว่าเชื่อมต่อได้</li>
+    <li>ทุกเครื่องในหน่วยงานเดียวกันใส่ลิงก์ชีตเดียวกัน ข้อมูลจะตรงกันเองภายในราว 1 นาที</li></ol></section>
+  <section><h3>2. สลับหน่วยงาน</h3><ol>
+    <li>คลิกตราสัญลักษณ์มุมซ้ายบน เพื่อสลับระหว่าง ศูนย์ดำรงธรรม กับ สคบ.</li>
+    <li>แต่ละหน่วยงานมีข้อมูล ชีต รายการประเภท ช่องทาง และเจ้าหน้าที่ของตัวเอง หน้าตั้งค่านี้ตั้งเฉพาะหน่วยงานที่เปิดอยู่</li>
+    <li><b>อย่าใช้ชีตเดียวกันสองหน่วยงาน</b> โปรแกรมจะไม่ยอมให้ตั้ง เพราะข้อมูลและเลขที่จะปนกัน</li></ol></section>
+  <section><h3>3. รับเรื่องและลงรับหนังสือ</h3><ol>
+    <li>กดปุ่ม <b>+</b> มุมขวาบน แล้วเลือกด้านบนของฟอร์มว่าเป็น เรื่องร้องเรียน หนังสือรายงานผล หรือหนังสือเข้าอื่น</li>
+    <li>ช่องที่ขึ้นจาง ๆ ว่า <b>ต้องกรอก</b> หรือ <b>ต้องเลือก</b> ต้องใส่ ช่องอื่นเว้นว่างได้ (บันทึกเป็น “-”)</li>
+    <li>เรื่องที่สถานะ <b>รอรับเรื่อง</b> ยังไม่ต้องมอบหมายเจ้าหน้าที่ หนังสือก็เลือก “ยังไม่มอบหมาย” ไว้ก่อนได้</li>
+    <li>เลขที่เว้นว่างได้ ระบบออกเลขต่อจากเลขล่าสุดในชีตให้ตอนซิงก์</li></ol></section>
+  <section><h3>4. การซิงก์</h3><ol>
+    <li>ทุกการบันทึกส่งเข้าชีตเองภายในไม่กี่วินาที และดึงของเครื่องอื่นมาเองตามรอบที่ตั้งไว้</li>
+    <li>ปุ่มสถานะซิงก์มุมขวาบนกดเพื่อซิงก์ทันที ถ้าขึ้น “รอส่ง” แปลว่ายังส่งไม่ได้ (เช่น เน็ตหลุด) โปรแกรมจะลองใหม่เอง</li>
+    <li>ถ้ามีคนแก้เรื่องเดียวกันพร้อมกัน จะขึ้น “ขัดแย้งกับชีต” ในหน้านี้ ให้เลือกว่าจะใช้ฉบับไหน ไม่มีการเขียนทับเงียบ ๆ</li></ol></section>
+  <section><h3>5. ย้ายข้อมูลไปชีตใหม่ (เช่น ขึ้นปีใหม่ หรือชีตเดิมเต็ม)</h3><ol>
+    <li>ทำจาก <b>เครื่องเดียว</b> ที่ซิงก์ล่าสุดแล้ว (ไม่มีรายการรอส่ง)</li>
+    <li>ทำสำเนาชีตแม่แบบใหม่ แท็บข้อมูลต้องยังว่าง</li>
+    <li>กด <b>เปลี่ยนชีต / เชื่อมต่อใหม่…</b> แล้วใส่ลิงก์ชีตใหม่</li>
+    <li>กด <b>ย้ายข้อมูลไปชีตใหม่…</b> ทุกรายการในเครื่องนี้จะถูกส่งไปพร้อมเลขที่เดิม แท็บที่มีข้อมูลอยู่แล้วจะข้ามไป</li>
+    <li>เครื่องอื่นในหน่วยงานเปลี่ยนลิงก์เป็นชีตใหม่ด้วย ชีตเดิมยังอยู่ครบ ใช้เป็นสำรองได้</li></ol></section>
+  <section><h3>6. รายการประเภท ช่องทาง และเจ้าหน้าที่</h3><ol>
+    <li>เพิ่มด้วยช่องด้านล่างของแต่ละรายการ กดชื่อเพื่อเปลี่ยนชื่อ เรื่องเดิมที่ใช้ชื่อนั้นจะเปลี่ยนตาม</li>
+    <li>ปุ่ม × เอาออกจากตัวเลือกเท่านั้น เรื่องเดิมไม่ถูกลบ</li>
+    <li>ชื่อในรายการส่งเข้าชีตให้ทุกเครื่อง ส่วนสีและสวิตช์ซ่อนเจ้าหน้าที่ใช้เฉพาะเครื่องนี้</li></ol></section>
+  <section><h3>7. ลบ และเลิกทำ</h3><ol>
+    <li>การลบต้องระบุเจ้าหน้าที่ผู้ลบและเหตุผล ทั้งสองถูกบันทึกในแท็บ log ของชีต</li>
+    <li>ลบแล้วกด <b>เลิกทำ</b> ในแถบแจ้งเตือนได้ทันที แถวในชีตไม่ถูกลบจริง แค่ถูกทำเครื่องหมายว่าลบ</li></ol></section>
+  ${app ? `<section><h3>8. อัปเดตโปรแกรม</h3><ol>
+    <li>โปรแกรมตรวจหารุ่นใหม่เองทุกครั้งที่เปิด หรือกด <b>ตรวจหาอัปเดต</b> ด้านบน</li>
+    <li>อัปเดตแล้วข้อมูลในเครื่องไม่หาย ทุกเครื่องได้รุ่นใหม่เมื่อเปิดโปรแกรมครั้งถัดไป</li></ol></section>` : ''}
+</div>`
 // a blank item for the add form; switching register there keeps the date, topic and detail
 function draftFor(rg, keep = {}) {
   return rg === 'record' ? { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', province: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
-    : { register: rg, topic: '', description: '', sender: '', bookNumber: '', bookDate: '', ref: '', acceptDate: iso(TODAY), officer: firstOfficer(), ...keep }
+    : { register: rg, topic: '', description: '', sender: '', bookNumber: '', bookDate: '', ref: '', acceptDate: iso(TODAY), officer: '', ...keep }
 }
 function renderForm() {
   const F = $('formL'); $('plus').classList.toggle('on', !!S.edit)
@@ -738,7 +777,7 @@ function renderForm() {
       <div class="row">${inp('sender', 'ผู้ส่ง', 'text', 'senders')}${inp('bookNumber', 'หนังสือที่')}</div>
       <div class="row">${inp('bookDate', 'ลงวันที่', 'date')}${e.register === 'report' ? inp('ref', 'ตอบเรื่องเลขที่', 'text', 'recids') : inp('ref', 'สิ่งที่ส่งมาด้วย')}</div>
       ${ta('description', 'รายละเอียด', 3)}
-      ${sel('officer', 'เจ้าหน้าที่', offs)}
+      ${sel('officer', 'เจ้าหน้าที่', offs, 'ยังไม่มอบหมาย')}
       <datalist id="senders">${SENDERS.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
       ${e.register === 'report' ? `<datalist id="recids">${REC.filter((r) => r.id && r.state === 'ยุติ' && !replies().get(r.id)).slice(0, 300).map((r) => `<option value="${esc(r.id)}">${esc(r.topic)}</option>`).join('')}</datalist>` : ''}
     </div>` : `<div class="form">
@@ -751,7 +790,7 @@ function renderForm() {
       ${ORG.province ? `<div class="lbl">จังหวัด<div class="seg" data-seg="form-prov" role="group" aria-label="จังหวัด">${[['0', 'นครปฐม'], ['1', 'อื่น']].map(([v, l]) => `<button type="button" data-draft-prov="${v}" aria-pressed="${e.other === (v === '1')}">${l}</button>`).join('')}</div></div>` : ''}
       ${e.other ? inp('province', 'ชื่อจังหวัด') : `<div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'ต้องเลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>`}
       <div class="row">${sel('type', 'ประเภท', TYPES, 'ต้องเลือก')}${sel('subType', 'ประเภทย่อย', subOpts(e.type), 'ไม่ระบุ')}</div>
-      ${e.state === WAIT ? `<label>เจ้าหน้าที่<input class="field" value="ยังไม่มอบหมาย · อยู่ในคิวรอรับเรื่อง" disabled></label>` : sel('officer', 'เจ้าหน้าที่ (งานค้าง)', offs.map((o) => [o, `${o} (${nf(ld.get(o) || 0)})`]), 'ยังไม่มอบหมาย')}
+      ${e.state === WAIT ? `<label>เจ้าหน้าที่<input class="field" value="ยังไม่ต้องมอบหมาย" disabled><span class="hint">เรื่องที่ “รอรับเรื่อง” ยังไม่ต้องมีเจ้าหน้าที่ · เลือกได้เมื่อเปลี่ยนสถานะเป็น “ระหว่างดำเนินการ”</span></label>` : sel('officer', 'เจ้าหน้าที่ (งานค้าง)', offs.map((o) => [o, `${o} (${nf(ld.get(o) || 0)})`]), 'ยังไม่มอบหมาย')}
       <div class="lbl">สถานะ<div class="seg" data-seg="form-st" role="group" aria-label="สถานะ">${STATES.map((s) => `<button type="button" data-draft-st="${esc(s)}" aria-pressed="${e.state === s}"><span class="dot" style="background:${SC[s][0]};margin-right:6px"></span>${esc(s)}</button>`).join('')}</div></div>
     </div>`
     // a new item: one switch picks the register, the form below follows it
@@ -1058,20 +1097,22 @@ function connCard() {
     <span>สถานะ</span><b style="display:flex;align-items:center;gap:8px;font-weight:500"><span class="dot" style="background:${col}"></span>${word} · ${s.connection === 'service' ? 'บัญชีบริการ' : 'Apps Script'}</b>
     ${st.lastError ? `<span></span><span class="err-t">${esc(st.lastError)}</span>` : ''}
     <span>Google Sheet</span><input class="field" id="set-sheet" value="${esc(s.sheetUrl || '')}" placeholder="https://docs.google.com/spreadsheets/d/…" aria-label="ลิงก์ Google Sheet">
-    <span>ดึงข้อมูลทุก</span><div><div class="seg" data-seg="pull" role="group" aria-label="ดึงข้อมูลทุก">${[1, 5, 15].map((m) => `<button data-set="pull" data-v="${m}" aria-pressed="${S.pull == m}">${m} นาที</button>`).join('')}</div></div>
-    <span></span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="test">ทดสอบการเชื่อมต่อ</button><button class="btn btn-ghost" data-act="reconnect">เชื่อมต่อใหม่…</button><button class="btn btn-ghost" data-act="copy">ย้ายไปชีตใหม่…</button></div></div>
+    <span>ดึงข้อมูลจากชีตทุก</span><div><div class="seg" data-seg="pull" role="group" aria-label="ดึงข้อมูลทุก">${[1, 5, 15].map((m) => `<button data-set="pull" data-v="${m}" aria-pressed="${S.pull == m}">${m} นาที</button>`).join('')}</div></div>
+    <span></span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="test">ทดสอบการเชื่อมต่อ</button><button class="btn btn-ghost" data-act="reconnect">เปลี่ยนชีต / เชื่อมต่อใหม่…</button><button class="btn btn-ghost" data-act="copy">ย้ายข้อมูลไปชีตใหม่…</button></div>
+    <span></span><p class="hint-t">ทดสอบ: ตรวจว่าเปิดชีตได้ · เปลี่ยนชีต: ใส่ลิงก์หรือรหัสเชื่อมต่อใหม่ · ย้ายข้อมูล: ส่งทุกรายการในเครื่องนี้ไปชีตใหม่ที่ยังว่าง <a href="#s-help">ดูขั้นตอน</a></p></div>
     ${c.length ? `<div class="confl"><p><b>${nf(c.length)} รายการขัดแย้งกับชีต</b> · มีคนแก้รายการเดียวกันในชีตก่อน เลือกว่าจะใช้ฉบับไหน</p><ul>${c.map((x) => `<li><span class="id">${esc(x.record?.id || 'ใหม่')}</span><span class="tp">${esc(x.record?.topic || x.record?.description || '')}</span><button class="btn btn-ghost" data-resolve="${x.outboxId}" data-keep="sheet">ใช้ของชีต</button><button class="btn" data-resolve="${x.outboxId}" data-keep="mine">ใช้ของเครื่องนี้</button></li>`).join('')}</ul></div>` : ''}`
 }
 function settingsShell() {
   const sec = (id, h, p, body) => `<section class="card" id="${id}"><div class="card-h"><h2>${h}</h2></div>${p ? `<p>${p}</p>` : ''}${body}</section>`
   return `<div class="head"><h1>ตั้งค่า</h1></div><div class="set">
-    <nav id="setnav"><span class="bar" id="setbar"></span><a href="#s-conn">การเชื่อมต่อ</a><a href="#s-type">ประเภทเรื่อง</a><a href="#s-sub">ประเภทย่อย</a><a href="#s-chan">ช่องทาง</a><a href="#s-off">เจ้าหน้าที่</a><a href="#s-app">เวอร์ชัน</a></nav>
+    <nav id="setnav"><span class="bar" id="setbar"></span><a href="#s-conn">การเชื่อมต่อ</a><a href="#s-type">ประเภทเรื่อง</a><a href="#s-sub">ประเภทย่อย</a><a href="#s-chan">ช่องทาง</a><a href="#s-off">เจ้าหน้าที่</a><a href="#s-help">วิธีใช้</a><a href="#s-app">เวอร์ชัน</a></nav>
     <div>
       ${sec('s-conn', 'การเชื่อมต่อ', '', `<div id="conn">${connCard()}</div>`)}
       ${sec('s-type', 'ประเภทเรื่อง', 'กดสีเพื่อเปลี่ยนสี · กดชื่อเพื่อเปลี่ยนชื่อ (เรื่องเดิมจะเปลี่ยนตาม)', `<ul class="lrows" id="types">${listRows('type')}</ul>${addBar('type')}`)}
       ${sec('s-sub', 'ประเภทย่อย', 'เรียงตามประเภทหลัก · กดชื่อเพื่อเปลี่ยนชื่อ', `<ul class="lrows" id="subs">${listRows('sub')}</ul>${addBar('sub')}`)}
       ${sec('s-chan', 'ช่องทาง', 'ช่องทางที่รับเรื่อง · กดชื่อเพื่อเปลี่ยนชื่อ (เรื่องเดิมจะเปลี่ยนตาม)', `<ul class="lrows" id="chans">${listRows('chan')}</ul>${addBar('chan')}`)}
       ${sec('s-off', 'เจ้าหน้าที่', 'ปิดสวิตช์เพื่อซ่อนจากตัวเลือกและสถิติบนเครื่องนี้ · กดชื่อเพื่อแก้ชื่อ', `<ul class="lrows" id="offs">${listRows('off')}</ul>${addBar('off')}`)}
+      ${sec('s-help', 'วิธีใช้', '', GUIDE(true))}
       ${sec('s-app', 'เวอร์ชันโปรแกรม', 'โปรแกรมตรวจหารุ่นใหม่เองทุกครั้งที่เปิด อัปเดตแล้วข้อมูลในเครื่องไม่หาย', `<div class="kv"><span>รุ่นที่ใช้อยู่</span><b class="num" style="font-weight:500">${esc(VER || '—')}</b>
         <span></span><div style="display:flex;gap:10px;align-items:center"><button class="btn" data-act="update">ตรวจหาอัปเดต</button><span id="upd-msg" style="color:var(--t2);font-size:13px"></span></div></div>`)}
       <div style="height:40vh"></div>
@@ -1141,6 +1182,7 @@ let switching = false
 async function switchOrg() {
   if (switching || busyOn) return
   switching = true
+  try { await chain } catch {}
   const prev = ORG, next = ORG.id === 'drt' ? ORGS.ocpb : ORGS.drt, h = document.documentElement, img = $('brand').querySelector('img')
   const flip = (a, b, ms, ease) => (calm() ? Promise.resolve() : img.animate([{ transform: `perspective(320px) rotateY(${a}deg)` }, { transform: `perspective(320px) rotateY(${b}deg)` }], { duration: ms, easing: ease, fill: 'forwards' }).finished)
   const half = flip(0, 90, 260, 'cubic-bezier(.55,0,.8,.3)')
@@ -1346,7 +1388,7 @@ document.addEventListener('click', (e) => {
     return busy('กำลังทดสอบการเชื่อมต่อ', [['เปิดชีตและตรวจแท็บ', async () => { title = (await send('POST', '/sync/test')).title; return 'สำเร็จ' }]], 'เชื่อมต่อได้', () => `“${esc(title)}” พร้อมใช้งาน`) }
   if (a === 'reconnect') return openSetup(1)
   if (a === 'copy') { $('modal').innerHTML = `<div class="scrim" data-act="copycancel" style="z-index:40"></div><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="cp-t">
-      <h2 id="cp-t">ย้ายข้อมูลไปชีตใหม่?</h2><p>เปลี่ยนลิงก์ชีตเป็นชีตใหม่ก่อน แล้วกดย้าย ทุกรายการในเครื่องนี้จะถูกส่งไปยังแท็บที่ยังว่างของชีตนั้น พร้อมเลขที่เดิม แท็บที่มีข้อมูลแล้วจะข้ามไป</p>
+      <h2 id="cp-t">ย้ายข้อมูลไปชีตใหม่?</h2><ol class="steps"><li>ต้องเชื่อมต่อกับ<b>ชีตใหม่</b>แล้ว (กด “เปลี่ยนชีต / เชื่อมต่อใหม่…” ก่อน) · ตอนนี้เชื่อมกับ: <b>${esc(SET?.sheetUrl || 'เว็บแอป Apps Script')}</b></li><li>ทุกรายการในเครื่องนี้จะถูกส่งไปยังแท็บที่ยังว่างของชีตนั้น พร้อมเลขที่เดิม</li><li>แท็บที่มีข้อมูลอยู่แล้วจะข้ามไป ชีตเดิมไม่ถูกแตะ</li></ol>
       <div class="acts"><button class="btn btn-ghost" data-act="copycancel">ยกเลิก</button><button class="btn btn-p" data-act="copygo">ย้ายข้อมูล</button></div></div>`; return }
   if (a === 'copycancel') return closeModal()
   if (a === 'copygo') { closeModal(); let r = null

@@ -28,6 +28,7 @@ func saveCSV(c *gin.Context, register string, rows int, fill func(io.Writer) err
 	}
 	now := time.Now()
 	name := fmt.Sprintf("ทะเบียน%s_%04d-%02d-%02d.csv", registerLabel[register], now.Year()+543, now.Month(), now.Day())
+	name = c.GetString("orgLabel") + name // e.g. สคบ_ทะเบียน…, so two organizations' files never mix
 	p, err := export.Save(dir, name, fill)
 	if err != nil {
 		fail(c, err)

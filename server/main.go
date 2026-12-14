@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"crypto/subtle"
 	"flag"
 	"fmt"
@@ -27,7 +29,7 @@ func main() {
 	gin.SetMode(gin.ReleaseMode)
 	// Each organization has its own database (records, lookups, settings, sheet and sync),
 	// next to the first one: drt.db, then ocpb.db. The X-DRT-Org header picks one.
-	engines := map[string]http.Handler{}
+	engines, dbs := map[string]http.Handler{}, map[string]*sql.DB{}
 	for _, org := range orgs {
 		path := *dbPath
 		if org != orgs[0] {
@@ -43,8 +45,10 @@ func main() {
 				log.Fatal(err)
 			}
 		}
+		dbs[org] = db
 		r := gin.New()
-		r.Use(gin.Recovery(), cors(), auth(*token))
+		label := orgLabels[org]
+		r.Use(gin.Recovery(), cors(), auth(*token), func(c *gin.Context) { c.Set("orgLabel", label); c.Next() })
 		r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 		sy := syncer.New(db)
 		api.Register(r, db, sy.Kick) // every local write asks for a push straight away
@@ -53,9 +57,26 @@ func main() {
 		engines[org] = r
 	}
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		e, ok := engines[r.Header.Get("X-DRT-Org")]
+		org := r.Header.Get("X-DRT-Org")
+		if org == "" {
+			org = orgs[0] // no header: the first organization
+		}
+		e, ok := engines[org]
+		if !ok && r.Method != http.MethodOptions {
+			// never fall back to another organization's data
+			http.Error(w, `{"error":"unknown organization"}`, http.StatusBadRequest)
+			return
+		}
 		if !ok {
-			e = engines[orgs[0]] // no header (or an unknown one): the first organization
+			e = engines[orgs[0]] // a preflight carries no headers' values; CORS only
+		}
+		if r.Method == http.MethodPut && r.URL.Path == "/settings" {
+			if msg := sheetTaken(r, org, dbs); msg != "" {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadRequest)
+				json.NewEncoder(w).Encode(map[string]string{"error": msg})
+				return
+			}
 		}
 		e.ServeHTTP(w, r)
 	})

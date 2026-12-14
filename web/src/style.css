@@ -39,6 +39,15 @@
   --glow1:#2d1f0b; --glow2:#2a1213; --glow3:#291f0c; --top:rgb(29 21 20/.85); --hover:#231917; --empty:#251b19;
 }
 :root[data-org=ocpb] .brand img{border-radius:50%}
+.steps{margin:0 0 4px;padding-left:20px;color:var(--t2);line-height:1.7}
+.steps b{color:var(--fg)}
+/* the how-to at the end of Settings */
+.guide section + section{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.guide h3{font-size:15px;margin:0 0 8px}
+.guide ol{margin:0;padding-left:22px;color:var(--t2);line-height:1.75}
+.guide b{color:var(--fg);font-weight:600}
+.hint-t{grid-column:2;margin:-4px 0 0;color:var(--t3);font-size:12.5px;line-height:1.6}
+.hint-t a{color:var(--ink-2)}
 /* the add form's register switch: full width, one third each */
 .regsw .seg{display:flex;width:100%}
 .regsw .seg button{flex:1}
