@@ -96,6 +96,8 @@ textarea.field{height:auto;padding:8px 10px;resize:vertical}
 .seg [aria-pressed=true],.seg [aria-pressed=true] select{color:#fff}
 .seg [aria-pressed=true] .c{color:rgb(255 255 255/.75)}
 .segsel[aria-pressed=true]::after{border-color:#fff}
+/* a drop-down's list keeps the page colours, not the white text of a picked switch */
+select option{color:var(--fg);background:var(--card)}
 .seg.solid [aria-pressed=true]{color:#fff}
 .seg button:active{transform:scale(.96)}
 .card-h .seg .thumb{background:var(--ink);box-shadow:0 4px 10px -4px rgb(31 59 99/.5)}
