@@ -1531,7 +1531,7 @@ function setupHTML() {
      <div class="form su-form">
        <label>ลิงก์ Google Sheet<input class="field" id="su-sheet" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(SU.sheet || '')}"></label>
        ${SU.mode === 'script' ? `<label>ลิงก์ Web app<input class="field" id="su-url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(SU.url || '')}"></label>
-       <label>รหัสผ่าน (token)<input class="field" id="su-token" type="password" autocomplete="off" value="" placeholder="${STATUS?.hasToken && SET?.connection === 'script' ? 'ตั้งไว้แล้ว · เว้นว่างเพื่อใช้รหัสเดิม' : ''}"></label>`
+       <label>รหัสผ่าน (token)<span class="su-tok"><input class="field" id="su-token" type="password" autocomplete="off" value="" placeholder="${STATUS?.hasToken && SET?.connection === 'script' ? 'ตั้งไว้แล้ว · เว้นว่างเพื่อใช้รหัสเดิม' : ''}"><button type="button" class="btn" data-su="gentoken" title="สุ่มรหัสใหม่และคัดลอก">สร้างรหัส</button></span><span class="su-tokhint">ตั้งชีตใหม่: กด “สร้างรหัส” แล้ววางเป็น DRT_TOKEN ใน Apps Script · เครื่องถัดไป: วางรหัสเดิม อย่าสร้างใหม่</span></label>`
          : `<label>ไฟล์กุญแจบัญชีบริการ<button type="button" class="btn su-file" data-su="file">${SU.file ? esc(SU.file) : 'เลือกไฟล์ .json'}</button></label>`}
        <ul class="su-checks" id="su-checks"></ul>
      </div>
@@ -1605,6 +1605,14 @@ document.addEventListener('click', (e) => {
   if (t.dataset.suMode) { SU.sheet = $('su-sheet').value; SU.url = $('su-url')?.value ?? SU.url; SU.mode = t.dataset.suMode; return drawSetup() }
   const a = t.dataset.su
   if (a === 'next') { SU.step = 1; SU.dir = 1; return drawSetup() }
+  if (a === 'gentoken') {
+    // 32 random letters and digits from the system's secure random source
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(32))
+    const code = Array.from(r, (n) => abc[n % abc.length]).join(''), inp = $('su-token')
+    inp.value = code; inp.type = 'text'; inp.classList.remove('bad'); inp.select()
+    const done = () => toast('คัดลอกรหัสแล้ว · วางเป็นค่า DRT_TOKEN ใน Script properties ของชีต')
+    return navigator.clipboard?.writeText(code).then(done, () => { document.execCommand('copy'); done() }) ?? (document.execCommand('copy'), done())
+  }
   if (a === 'back') { SU.step = 0; SU.dir = -1; return drawSetup() }
   if (a === 'file') { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'
     inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; SU.file = f.name; SU.fileText = await f.text(); t.textContent = f.name; t.classList.remove('bad') }

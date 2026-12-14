@@ -61,6 +61,11 @@
 .ctpane[hidden]{display:none}
 .ctpane p{margin:0;flex:1 1 260px;color:var(--t2);font-size:13px;line-height:1.6}
 .ctpane a{color:var(--ink-2)}
+/* the setup's token box with its generate button */
+.su-tok{display:flex;gap:8px}
+.su-tok .field{flex:1;min-width:0;font-family:'IBM Plex Mono',monospace}
+.su-tok .btn{flex:none}
+.su-tokhint{color:var(--t3);font-size:12px;line-height:1.6;margin-top:2px}
 /* the add form's register switch: full width, one third each */
 .regsw .seg{display:flex;width:100%}
 .regsw .seg button{flex:1}
@@ -2157,7 +2162,7 @@ function setupHTML() {
      <div class="form su-form">
        <label>ลิงก์ Google Sheet<input class="field" id="su-sheet" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(SU.sheet || '')}"></label>
        ${SU.mode === 'script' ? `<label>ลิงก์ Web app<input class="field" id="su-url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(SU.url || '')}"></label>
-       <label>รหัสผ่าน (token)<input class="field" id="su-token" type="password" autocomplete="off" value=""></label>`
+       <label>รหัสผ่าน (token)<span class="su-tok"><input class="field" id="su-token" type="password" autocomplete="off" value=""><button type="button" class="btn" data-su="gentoken" title="สุ่มรหัสใหม่และคัดลอก">สร้างรหัส</button></span><span class="su-tokhint">ตั้งชีตใหม่: กด “สร้างรหัส” แล้ววางเป็น DRT_TOKEN ใน Apps Script · เครื่องถัดไป: วางรหัสเดิม อย่าสร้างใหม่</span></label>`
          : `<label>ไฟล์กุญแจบัญชีบริการ<button type="button" class="btn su-file" data-su="file">${SU.file ? esc(SU.file) : 'เลือกไฟล์ .json'}</button></label>`}
        <ul class="su-checks" id="su-checks"></ul>
      </div>
@@ -2209,6 +2214,14 @@ document.addEventListener('click', (e) => {
   if (t.dataset.suMode) { SU.sheet = $('su-sheet').value; SU.url = $('su-url')?.value; SU.mode = t.dataset.suMode; return drawSetup() }
   const a = t.dataset.su
   if (a === 'next') { SU.step = 1; SU.dir = 1; return drawSetup() }
+  if (a === 'gentoken') {
+    // 32 random letters and digits from the system's secure random source
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(32))
+    const code = Array.from(r, (n) => abc[n % abc.length]).join(''), inp = $('su-token')
+    inp.value = code; inp.type = 'text'; inp.classList.remove('bad'); inp.select()
+    const done = () => toast('คัดลอกรหัสแล้ว · วางเป็นค่า DRT_TOKEN ใน Script properties ของชีต')
+    return navigator.clipboard?.writeText(code).then(done, () => { document.execCommand('copy'); done() }) ?? (document.execCommand('copy'), done())
+  }
   if (a === 'back') { SU.step = 0; SU.dir = -1; return drawSetup() }
   if (a === 'file') { SU.file = 'drt-sync-key.json'; t.textContent = SU.file; return t.classList.remove('bad') }
   if (a === 'connect') return suConnect()

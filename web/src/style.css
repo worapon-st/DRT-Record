@@ -54,6 +54,11 @@
 .ctpane[hidden]{display:none}
 .ctpane p{margin:0;flex:1 1 260px;color:var(--t2);font-size:13px;line-height:1.6}
 .ctpane a{color:var(--ink-2)}
+/* the setup's token box with its generate button */
+.su-tok{display:flex;gap:8px}
+.su-tok .field{flex:1;min-width:0;font-family:'IBM Plex Mono',monospace}
+.su-tok .btn{flex:none}
+.su-tokhint{color:var(--t3);font-size:12px;line-height:1.6;margin-top:2px}
 /* the add form's register switch: full width, one third each */
 .regsw .seg{display:flex;width:100%}
 .regsw .seg button{flex:1}
