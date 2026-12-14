@@ -11,7 +11,7 @@
   color-scheme:light;
   --r:8px; --sh:0 1px 2px rgb(16 24 40/.05),0 10px 28px -10px rgb(16 24 40/.18);
   --mono:"IBM Plex Mono",ui-monospace,monospace;
-  --ease:cubic-bezier(.2,.7,.2,1); --spring:cubic-bezier(.3,1.25,.5,1);
+  --ease:cubic-bezier(.2,.7,.2,1); --spring:cubic-bezier(.3,1.25,.5,1); --inksh:31 59 99;
 }
 :root[data-theme=dark]{
   --bg:#0c111b; --card:#141b28; --muted:#1c2433; --line:#252f40; --line2:#344058;
@@ -25,6 +25,20 @@
   --sh:0 1px 2px rgb(0 0 0/.3),0 12px 30px -10px rgb(0 0 0/.6);
   color-scheme:dark;
 }
+/* สคบ.: the logo's red and gold */
+:root[data-org=ocpb]{
+  --bg:#faf7f4; --muted:#f5f0eb; --line:#ece4dc; --line2:#dcd0c4;
+  --fg:#1c1210; --t2:#5c4d47; --t3:#a8988f;
+  --ink:#a3161d; --ink-2:#c8323a; --ink-3:#f0cdc6; --ink-4:#fcf0ec; --ink-h:#861218; --inksh:130 20 24;
+  --glow1:#fbe3bd; --glow2:#f8e0da; --glow3:#fdf0d0; --hover:#fdfaf7; --empty:#f5efe8; --link:#f5b98a;
+}
+:root[data-org=ocpb][data-theme=dark]{
+  --bg:#130d0c; --card:#1d1514; --muted:#271d1b; --line:#342624; --line2:#4a3633;
+  --fg:#f3ebe7; --t2:#bfaea8; --t3:#86746e;
+  --ink:#b3232a; --ink-2:#f39a7c; --ink-3:#5a2724; --ink-4:#2a1614; --ink-h:#c8343b; --inksh:0 0 0;
+  --glow1:#2d1f0b; --glow2:#2a1213; --glow3:#291f0c; --top:rgb(29 21 20/.85); --hover:#231917; --empty:#251b19;
+}
+:root[data-org=ocpb] .brand img{border-radius:50%}
 /* the theme change itself fades, not snaps */
 :root.theming *,:root.theming *::before,:root.theming *::after{transition:background-color .4s,border-color .4s,color .4s,fill .4s,stroke .4s!important}
 *{box-sizing:border-box}
@@ -42,7 +56,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* ---------- top bar ---------- */
 .top{position:sticky;top:0;z-index:20;height:60px;display:flex;align-items:center;gap:20px;padding:0 24px;
   background:var(--top);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.brand{display:block;height:44px;cursor:pointer;transition:transform .2s var(--spring)}
+.brand{display:block;height:44px;padding:0;border:0;background:none;cursor:pointer;transition:transform .2s var(--spring)}
 .brand:hover{transform:scale(1.05)}
 .brand img{height:100%;display:block}
 :root[data-theme=dark] .brand img{border-radius:8px}
@@ -50,7 +64,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tabs button{height:36px;border:0;background:none;padding:0 16px;border-radius:8px;color:var(--t2);font-weight:500;cursor:pointer;transition:color .25s}
 .tabs button:hover{color:var(--fg)}
 .tabs button[aria-current=page]{color:#fff}
-.tabs .ul{position:absolute;z-index:-1;border-radius:8px;background:var(--ink);box-shadow:0 4px 12px -4px rgb(31 59 99/.5)}
+.tabs .ul{position:absolute;z-index:-1;border-radius:8px;background:var(--ink);box-shadow:0 4px 12px -4px rgb(var(--inksh)/.5)}
 .ur{display:flex;gap:2px}
 .ur button{width:34px;height:34px;border:1px solid var(--line);background:var(--card);border-radius:8px;font-size:20px;line-height:1;color:var(--fg);cursor:pointer;transition:background .15s,color .15s,transform .12s,opacity .2s;display:grid;place-items:center;padding-bottom:3px}
 .ur button:hover:not(:disabled){background:var(--muted);color:var(--fg)}
@@ -68,7 +82,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn:hover{background:var(--muted)}
 .btn:active{transform:scale(.96)}
 .btn-p{background:var(--ink);border-color:var(--ink);color:#fff}
-.btn-p:hover{background:var(--ink-h);box-shadow:0 4px 12px -4px rgb(31 59 99/.55)}
+.btn-p:hover{background:var(--ink-h);box-shadow:0 4px 12px -4px rgb(var(--inksh)/.55)}
 .btn-ghost{border-color:transparent;background:none}
 .btn-danger{color:var(--late);border-color:transparent;background:none}
 .btn-danger:hover{background:var(--late-l)}
@@ -80,10 +94,10 @@ textarea.field{height:auto;padding:8px 10px;resize:vertical}
 .seg{position:relative;display:inline-flex;align-items:center;background:var(--muted);border-radius:var(--r);padding:3px;gap:2px;isolation:isolate}
 .seg .thumb{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:6px;background:var(--card);box-shadow:0 1px 3px rgb(16 24 40/.12);z-index:-1;
   transition:left .38s var(--spring),width .38s var(--spring),opacity .2s}
-.seg.solid .thumb{background:var(--ink);box-shadow:0 3px 10px -3px rgb(31 59 99/.5)}
+.seg.solid .thumb{background:var(--ink);box-shadow:0 3px 10px -3px rgb(var(--inksh)/.5)}
 .seg button{border:0;background:none;height:30px;padding:0 12px;border-radius:6px;color:var(--t2);font-weight:500;cursor:pointer;white-space:nowrap;transition:color .25s;display:inline-flex;align-items:center}
 .seg button:hover{color:var(--fg)}
-.seg .thumb{background:var(--ink);box-shadow:0 3px 10px -3px rgb(31 59 99/.5)}
+.seg .thumb{background:var(--ink);box-shadow:0 3px 10px -3px rgb(var(--inksh)/.5)}
 .seg [aria-pressed=true],.seg [aria-pressed=true] select{color:#fff}
 .seg [aria-pressed=true] .c{color:rgb(255 255 255/.75)}
 .segsel[aria-pressed=true]::after{border-color:#fff}
@@ -91,7 +105,7 @@ textarea.field{height:auto;padding:8px 10px;resize:vertical}
 select option{color:var(--fg);background:var(--card)}
 .seg.solid [aria-pressed=true]{color:#fff}
 .seg button:active{transform:scale(.96)}
-.card-h .seg .thumb{background:var(--ink);box-shadow:0 4px 10px -4px rgb(31 59 99/.5)}
+.card-h .seg .thumb{background:var(--ink);box-shadow:0 4px 10px -4px rgb(var(--inksh)/.5)}
 .card-h .seg button[aria-pressed=true]{color:#fff}
 .seg .c{font-family:var(--mono);font-size:12px;color:var(--t3);margin-left:6px;transition:color .25s}
 .seg [aria-pressed=true] .c{color:var(--t2)}
@@ -497,10 +511,10 @@ main{position:relative;z-index:1}
 :root[data-vtheme]::view-transition-new(root){animation:reveal .75s cubic-bezier(.65,0,.35,1)}
 @keyframes reveal{from{clip-path:circle(0 at var(--cx) var(--cy))}to{clip-path:circle(var(--cr) at var(--cx) var(--cy))}}
 /* (+) new complaint: turns into × while the form is open */
-.plus{position:relative;width:40px;height:40px;border-radius:50%;border:0;background:var(--ink);cursor:pointer;flex:none;box-shadow:0 6px 16px -6px rgb(31 59 99/.6);transition:transform .35s var(--spring),background .2s,box-shadow .2s}
+.plus{position:relative;width:40px;height:40px;border-radius:50%;border:0;background:var(--ink);cursor:pointer;flex:none;box-shadow:0 6px 16px -6px rgb(var(--inksh)/.6);transition:transform .35s var(--spring),background .2s,box-shadow .2s}
 .plus::before,.plus::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:2.4px;border-radius:2px;background:#fff;transform:translate(-50%,-50%)}
 .plus::after{transform:translate(-50%,-50%) rotate(90deg)}
-.plus:hover{background:var(--ink-h);transform:rotate(90deg) scale(1.06);box-shadow:0 10px 22px -8px rgb(31 59 99/.7)}
+.plus:hover{background:var(--ink-h);transform:rotate(90deg) scale(1.06);box-shadow:0 10px 22px -8px rgb(var(--inksh)/.7)}
 .plus:active{transform:scale(.9)}
 .plus.on{transform:rotate(135deg);background:var(--late)}
 /* the form: a dialog in the middle that grows out of the button that opened it */
@@ -527,7 +541,6 @@ main{position:relative;z-index:1}
 .top.menu-off:has(.brand:hover,.navwrap:hover,.tabs:focus-within) .tabs button:nth-of-type(3){transition-delay:.08s}
 .top.menu-off:has(.brand:hover,.navwrap:hover,.tabs:focus-within) .tabs button:nth-of-type(4){transition-delay:.12s}
 .top.menu-off:has(.brand:hover,.navwrap:hover,.tabs:focus-within) .here{opacity:0;transform:translate(8px,-50%);transition-delay:0s}
-.brand{cursor:default}
 /* (?) insights: one clear mark; point at it to read the notes */
 .qhelp{position:relative;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink-4);color:var(--ink-2);cursor:help;outline:0;
   box-shadow:0 0 0 1px var(--ink-3);transition:background .2s,color .2s,transform .25s var(--spring);animation:qping 1.6s 1s 2 ease-out}
@@ -676,10 +689,9 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 .lg .l-prev{stroke:var(--t3);stroke-dasharray:4 4}
 .dens{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}
 .dens i{display:block;width:120px;height:10px;border-radius:5px}
-.egg{position:fixed;z-index:200;pointer-events:none;will-change:transform,opacity}
 .tot-h{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 0}
 .tot-h h2{margin:0;font-size:16px}
-.tot-h .seg .thumb{background:var(--ink);box-shadow:0 4px 10px -4px rgb(31 59 99/.5)}
+.tot-h .seg .thumb{background:var(--ink);box-shadow:0 4px 10px -4px rgb(var(--inksh)/.5)}
 .tot-h .seg button[aria-pressed=true]{color:#fff}
 .donut{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start}
 .dcard{min-width:0}

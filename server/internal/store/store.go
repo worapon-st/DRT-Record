@@ -112,6 +112,9 @@ var migrations = []string{
 	   name     TEXT NOT NULL,
 	   PRIMARY KEY (district, name)
 	 );`,
+	// 6: จังหวัด on records (sheet column AH), for offices that take complaints from other
+	// provinces; blank means the home province.
+	`ALTER TABLE records ADD COLUMN province TEXT;`,
 }
 
 // Open opens (and migrates) the SQLite database at path.

@@ -86,3 +86,27 @@ func TestSubDistrictColumnTaken(t *testing.T) {
 		t.Fatalf("AG header overwritten: %#v", got)
 	}
 }
+
+// จังหวัด (AH) comes in with a pull and goes back out with an edit.
+func TestProvinceRoundTrip(t *testing.T) {
+	f := template()
+	addRow(f, map[int]any{0: "k1", 1: "0001/2569", 3: "2026-01-05", 6: "a", 9: "b", colProvince: "ราชบุรี"})
+	s, db := device(t, f)
+	ctx := context.Background()
+	mustSync(t, s)
+	if got := f.Get(rt, headerRow-1, colProvince); got != "Province" {
+		t.Fatalf("AH header = %#v", got)
+	}
+	r, _ := store.GetRecord(ctx, db, "k1")
+	if r.Province != "ราชบุรี" {
+		t.Fatalf("k1 province = %q", r.Province)
+	}
+	r.Province = "กาญจนบุรี"
+	if _, err := store.UpdateRecord(ctx, db, "k1", r, store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	mustSync(t, s)
+	if got := f.Get(rt, headerRow, colProvince); got != "กาญจนบุรี" {
+		t.Fatalf("AH after edit = %#v", got)
+	}
+}

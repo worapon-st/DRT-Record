@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 
 	"github.com/gin-gonic/gin"
 
@@ -23,20 +24,41 @@ func main() {
 	token := flag.String("token", os.Getenv("DRT_TOKEN"), "per-launch auth token shared with the Tauri shell")
 	flag.Parse()
 
-	db, err := store.Open(*dbPath)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer db.Close()
-
 	gin.SetMode(gin.ReleaseMode)
-	r := gin.New()
-	r.Use(gin.Recovery(), cors(), auth(*token))
-	r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
-	sy := syncer.New(db)
-	api.Register(r, db, sy.Kick) // every local write asks for a push straight away
-	api.RegisterSync(r, sy)
-	go sy.Loop(context.Background())
+	// Each organization has its own database (records, lookups, settings, sheet and sync),
+	// next to the first one: drt.db, then ocpb.db. The X-DRT-Org header picks one.
+	engines := map[string]http.Handler{}
+	for _, org := range orgs {
+		path := *dbPath
+		if org != orgs[0] {
+			path = filepath.Join(filepath.Dir(*dbPath), org+".db")
+		}
+		db, err := store.Open(path)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer db.Close()
+		if seed, ok := seeds[org]; ok {
+			if err := store.SeedLookups(context.Background(), db, seed); err != nil {
+				log.Fatal(err)
+			}
+		}
+		r := gin.New()
+		r.Use(gin.Recovery(), cors(), auth(*token))
+		r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
+		sy := syncer.New(db)
+		api.Register(r, db, sy.Kick) // every local write asks for a push straight away
+		api.RegisterSync(r, sy)
+		go sy.Loop(context.Background())
+		engines[org] = r
+	}
+	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		e, ok := engines[r.Header.Get("X-DRT-Org")]
+		if !ok {
+			e = engines[orgs[0]] // no header (or an unknown one): the first organization
+		}
+		e.ServeHTTP(w, r)
+	})
 
 	// Random free port on loopback only; the shell reads it from the first stdout line.
 	ln, err := net.Listen("tcp", *addr)
@@ -44,7 +66,7 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Printf("PORT=%d\n", ln.Addr().(*net.TCPAddr).Port)
-	log.Fatal(http.Serve(ln, r))
+	log.Fatal(http.Serve(ln, h))
 }
 
 // Origins of the Tauri webview (prod on Windows / macOS+Linux) and the Vite dev server.
@@ -60,7 +82,7 @@ func cors() gin.HandlerFunc {
 		if o := c.GetHeader("Origin"); allowedOrigins[o] {
 			h := c.Writer.Header()
 			h.Set("Access-Control-Allow-Origin", o)
-			h.Set("Access-Control-Allow-Headers", "Content-Type, X-DRT-Token")
+			h.Set("Access-Control-Allow-Headers", "Content-Type, X-DRT-Token, X-DRT-Org")
 			h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE")
 			h.Set("Vary", "Origin")
 		}

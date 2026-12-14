@@ -4,6 +4,12 @@ type Backend = { base: string; token: string }
 
 let backend: Promise<Backend> | undefined
 
+// Which organization's database the server reads and writes (server/orgs.go).
+let org = 'drt'
+export const setOrg = (o: string) => {
+  org = o
+}
+
 // In Tauri the Rust shell spawns the Go sidecar and hands us its port + token.
 // In a plain browser (`npm run dev` alone) point VITE_API_BASE at a manually started server.
 function getBackend(): Promise<Backend> {
@@ -44,7 +50,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!base) throw new ApiError(0, 'หน้านี้เปิดในเบราว์เซอร์ ไม่ใช่หน้าต่างโปรแกรม — ใช้หน้าต่างที่ `npm run dev` เปิดให้ หรือตั้ง VITE_API_BASE ให้ชี้ไปที่เซิร์ฟเวอร์ที่รันเอง')
   const res = await fetch(base + path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', 'X-DRT-Token': token, ...init.headers },
+    headers: { 'Content-Type': 'application/json', 'X-DRT-Token': token, 'X-DRT-Org': org, ...init.headers },
   })
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`

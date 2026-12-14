@@ -20,7 +20,7 @@
   color-scheme:light;
   --r:8px; --sh:0 1px 2px rgb(16 24 40/.05),0 10px 28px -10px rgb(16 24 40/.18);
   --mono:"IBM Plex Mono",ui-monospace,monospace;
-  --ease:cubic-bezier(.2,.7,.2,1); --spring:cubic-bezier(.3,1.25,.5,1);
+  --ease:cubic-bezier(.2,.7,.2,1); --spring:cubic-bezier(.3,1.25,.5,1); --inksh:31 59 99;
 }
 :root[data-theme=dark]{
   --bg:#0c111b; --card:#141b28; --muted:#1c2433; --line:#252f40; --line2:#344058;
@@ -34,6 +34,20 @@
   --sh:0 1px 2px rgb(0 0 0/.3),0 12px 30px -10px rgb(0 0 0/.6);
   color-scheme:dark;
 }
+/* สคบ.: the logo's red and gold */
+:root[data-org=ocpb]{
+  --bg:#faf7f4; --muted:#f5f0eb; --line:#ece4dc; --line2:#dcd0c4;
+  --fg:#1c1210; --t2:#5c4d47; --t3:#a8988f;
+  --ink:#a3161d; --ink-2:#c8323a; --ink-3:#f0cdc6; --ink-4:#fcf0ec; --ink-h:#861218; --inksh:130 20 24;
+  --glow1:#fbe3bd; --glow2:#f8e0da; --glow3:#fdf0d0; --hover:#fdfaf7; --empty:#f5efe8; --link:#f5b98a;
+}
+:root[data-org=ocpb][data-theme=dark]{
+  --bg:#130d0c; --card:#1d1514; --muted:#271d1b; --line:#342624; --line2:#4a3633;
+  --fg:#f3ebe7; --t2:#bfaea8; --t3:#86746e;
+  --ink:#b3232a; --ink-2:#f39a7c; --ink-3:#5a2724; --ink-4:#2a1614; --ink-h:#c8343b; --inksh:0 0 0;
+  --glow1:#2d1f0b; --glow2:#2a1213; --glow3:#291f0c; --top:rgb(29 21 20/.85); --hover:#231917; --empty:#251b19;
+}
+:root[data-org=ocpb] .brand img{border-radius:50%}
 /* the theme change itself fades, not snaps */
 :root.theming *,:root.theming *::before,:root.theming *::after{transition:background-color .4s,border-color .4s,color .4s,fill .4s,stroke .4s!important}
 *{box-sizing:border-box}
@@ -51,7 +65,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 /* ---------- top bar ---------- */
 .top{position:sticky;top:0;z-index:20;height:60px;display:flex;align-items:center;gap:20px;padding:0 24px;
   background:var(--top);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.brand{display:block;height:44px;cursor:pointer;transition:transform .2s var(--spring)}
+.brand{display:block;height:44px;padding:0;border:0;background:none;cursor:pointer;transition:transform .2s var(--spring)}
 .brand:hover{transform:scale(1.05)}
 .brand img{height:100%;display:block}
 :root[data-theme=dark] .brand img{border-radius:8px}
@@ -59,7 +73,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tabs button{height:36px;border:0;background:none;padding:0 16px;border-radius:8px;color:var(--t2);font-weight:500;cursor:pointer;transition:color .25s}
 .tabs button:hover{color:var(--fg)}
 .tabs button[aria-current=page]{color:#fff}
-.tabs .ul{position:absolute;z-index:-1;border-radius:8px;background:var(--ink);box-shadow:0 4px 12px -4px rgb(31 59 99/.5)}
+.tabs .ul{position:absolute;z-index:-1;border-radius:8px;background:var(--ink);box-shadow:0 4px 12px -4px rgb(var(--inksh)/.5)}
 .ur{display:flex;gap:2px}
 .ur button{width:34px;height:34px;border:1px solid var(--line);background:var(--card);border-radius:8px;font-size:20px;line-height:1;color:var(--fg);cursor:pointer;transition:background .15s,color .15s,transform .12s,opacity .2s;display:grid;place-items:center;padding-bottom:3px}
 .ur button:hover:not(:disabled){background:var(--muted);color:var(--fg)}
@@ -77,7 +91,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn:hover{background:var(--muted)}
 .btn:active{transform:scale(.96)}
 .btn-p{background:var(--ink);border-color:var(--ink);color:#fff}
-.btn-p:hover{background:var(--ink-h);box-shadow:0 4px 12px -4px rgb(31 59 99/.55)}
+.btn-p:hover{background:var(--ink-h);box-shadow:0 4px 12px -4px rgb(var(--inksh)/.55)}
 .btn-ghost{border-color:transparent;background:none}
 .btn-danger{color:var(--late);border-color:transparent;background:none}
 .btn-danger:hover{background:var(--late-l)}
@@ -89,10 +103,10 @@ textarea.field{height:auto;padding:8px 10px;resize:vertical}
 .seg{position:relative;display:inline-flex;align-items:center;background:var(--muted);border-radius:var(--r);padding:3px;gap:2px;isolation:isolate}
 .seg .thumb{position:absolute;top:3px;bottom:3px;left:0;width:0;border-radius:6px;background:var(--card);box-shadow:0 1px 3px rgb(16 24 40/.12);z-index:-1;
   transition:left .38s var(--spring),width .38s var(--spring),opacity .2s}
-.seg.solid .thumb{background:var(--ink);box-shadow:0 3px 10px -3px rgb(31 59 99/.5)}
+.seg.solid .thumb{background:var(--ink);box-shadow:0 3px 10px -3px rgb(var(--inksh)/.5)}
 .seg button{border:0;background:none;height:30px;padding:0 12px;border-radius:6px;color:var(--t2);font-weight:500;cursor:pointer;white-space:nowrap;transition:color .25s;display:inline-flex;align-items:center}
 .seg button:hover{color:var(--fg)}
-.seg .thumb{background:var(--ink);box-shadow:0 3px 10px -3px rgb(31 59 99/.5)}
+.seg .thumb{background:var(--ink);box-shadow:0 3px 10px -3px rgb(var(--inksh)/.5)}
 .seg [aria-pressed=true],.seg [aria-pressed=true] select{color:#fff}
 .seg [aria-pressed=true] .c{color:rgb(255 255 255/.75)}
 .segsel[aria-pressed=true]::after{border-color:#fff}
@@ -100,7 +114,7 @@ textarea.field{height:auto;padding:8px 10px;resize:vertical}
 select option{color:var(--fg);background:var(--card)}
 .seg.solid [aria-pressed=true]{color:#fff}
 .seg button:active{transform:scale(.96)}
-.card-h .seg .thumb{background:var(--ink);box-shadow:0 4px 10px -4px rgb(31 59 99/.5)}
+.card-h .seg .thumb{background:var(--ink);box-shadow:0 4px 10px -4px rgb(var(--inksh)/.5)}
 .card-h .seg button[aria-pressed=true]{color:#fff}
 .seg .c{font-family:var(--mono);font-size:12px;color:var(--t3);margin-left:6px;transition:color .25s}
 .seg [aria-pressed=true] .c{color:var(--t2)}
@@ -506,10 +520,10 @@ main{position:relative;z-index:1}
 :root[data-vtheme]::view-transition-new(root){animation:reveal .75s cubic-bezier(.65,0,.35,1)}
 @keyframes reveal{from{clip-path:circle(0 at var(--cx) var(--cy))}to{clip-path:circle(var(--cr) at var(--cx) var(--cy))}}
 /* (+) new complaint: turns into × while the form is open */
-.plus{position:relative;width:40px;height:40px;border-radius:50%;border:0;background:var(--ink);cursor:pointer;flex:none;box-shadow:0 6px 16px -6px rgb(31 59 99/.6);transition:transform .35s var(--spring),background .2s,box-shadow .2s}
+.plus{position:relative;width:40px;height:40px;border-radius:50%;border:0;background:var(--ink);cursor:pointer;flex:none;box-shadow:0 6px 16px -6px rgb(var(--inksh)/.6);transition:transform .35s var(--spring),background .2s,box-shadow .2s}
 .plus::before,.plus::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:2.4px;border-radius:2px;background:#fff;transform:translate(-50%,-50%)}
 .plus::after{transform:translate(-50%,-50%) rotate(90deg)}
-.plus:hover{background:var(--ink-h);transform:rotate(90deg) scale(1.06);box-shadow:0 10px 22px -8px rgb(31 59 99/.7)}
+.plus:hover{background:var(--ink-h);transform:rotate(90deg) scale(1.06);box-shadow:0 10px 22px -8px rgb(var(--inksh)/.7)}
 .plus:active{transform:scale(.9)}
 .plus.on{transform:rotate(135deg);background:var(--late)}
 /* the form: a dialog in the middle that grows out of the button that opened it */
@@ -536,7 +550,6 @@ main{position:relative;z-index:1}
 .top.menu-off:has(.brand:hover,.navwrap:hover,.tabs:focus-within) .tabs button:nth-of-type(3){transition-delay:.08s}
 .top.menu-off:has(.brand:hover,.navwrap:hover,.tabs:focus-within) .tabs button:nth-of-type(4){transition-delay:.12s}
 .top.menu-off:has(.brand:hover,.navwrap:hover,.tabs:focus-within) .here{opacity:0;transform:translate(8px,-50%);transition-delay:0s}
-.brand{cursor:default}
 /* (?) insights: one clear mark; point at it to read the notes */
 .qhelp{position:relative;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink-4);color:var(--ink-2);cursor:help;outline:0;
   box-shadow:0 0 0 1px var(--ink-3);transition:background .2s,color .2s,transform .25s var(--spring);animation:qping 1.6s 1s 2 ease-out}
@@ -685,10 +698,9 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 .lg .l-prev{stroke:var(--t3);stroke-dasharray:4 4}
 .dens{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}
 .dens i{display:block;width:120px;height:10px;border-radius:5px}
-.egg{position:fixed;z-index:200;pointer-events:none;will-change:transform,opacity}
 .tot-h{display:flex;align-items:center;justify-content:space-between;margin:20px 2px 0}
 .tot-h h2{margin:0;font-size:16px}
-.tot-h .seg .thumb{background:var(--ink);box-shadow:0 4px 10px -4px rgb(31 59 99/.5)}
+.tot-h .seg .thumb{background:var(--ink);box-shadow:0 4px 10px -4px rgb(var(--inksh)/.5)}
 .tot-h .seg button[aria-pressed=true]{color:#fff}
 .donut{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:start}
 .dcard{min-width:0}
@@ -719,7 +731,7 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 <div id="setup" hidden></div>
 <div id="intro" hidden aria-hidden="true"><div class="ic"><img src="logo-1567.png" alt=""><b></b></div></div>
 <header class="top">
-  <a class="brand" id="brand" title="ศูนย์ดำรงธรรม จังหวัดนครปฐม"><img src="logo-1567.png" alt="ศูนย์ดำรงธรรม 1567 จังหวัดนครปฐม"></a>
+  <button type="button" class="brand" id="brand" title="ศูนย์ดำรงธรรม จังหวัดนครปฐม · คลิกเพื่อสลับหน่วยงาน"><img src="logo-1567.png" alt="ศูนย์ดำรงธรรม 1567 จังหวัดนครปฐม"></button>
   <div class="navwrap"><span class="here" id="here" aria-hidden="true"></span>
   <nav class="tabs" id="tabs">
     <span class="ul" id="ul"></span>
@@ -746,6 +758,14 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 <script>
 /* ================= mock data ================= */
 const TODAY = new Date('2026-12-13T09:00:00')
+/* ================= organizations: each has its own data, sheet and colours; the logo switches between them ================= */
+const ORGS = {
+  drt: { id: 'drt', name: 'ศูนย์ดำรงธรรม จังหวัดนครปฐม', alt: 'ศูนย์ดำรงธรรม 1567 จังหวัดนครปฐม', logo: 'logo-1567.png', province: false },
+  ocpb: { id: 'ocpb', name: 'สำนักงานคณะกรรมการคุ้มครองผู้บริโภค (สคบ.)', alt: 'สำนักงานคณะกรรมการคุ้มครองผู้บริโภค', logo: 'logo-ocpb.png', province: true },
+}
+let ORG = ORGS.drt
+try { ORG = ORGS[localStorage.getItem('drt-org')] || ORGS.drt } catch {}
+const OTHER_PROV = 'จังหวัดอื่น'
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 const pick = (a) => a[Math.floor(rnd() * a.length)]
 const wpick = (a, w) => { let s = w.reduce((x, y) => x + y, 0) * rnd(); for (let i = 0; i < a.length; i++) if ((s -= w[i]) < 0) return a[i]; return a[a.length - 1] }
@@ -753,46 +773,75 @@ const wpick = (a, w) => { let s = w.reduce((x, y) => x + y, 0) * rnd(); for (let
 const DISTRICTS = ['เมืองนครปฐม', 'กำแพงแสน', 'นครชัยศรี', 'ดอนตูม', 'บางเลน', 'สามพราน', 'พุทธมณฑล']
 const DW = [30, 12, 13, 6, 10, 20, 9]
 const SUBS = Object.fromEntries(DISTRICTS.map((d) => [d, GEO.seeds[d].map(([t]) => t)]))
-const TYPES = ['เหตุเดือดร้อนรำคาญ', 'ขอความช่วยเหลือ', 'สาธารณูปโภค', 'ร้องเรียนเจ้าหน้าที่', 'ปัญหาที่ดิน', 'สิ่งแวดล้อม', 'แจ้งเบาะแสการกระทำผิด', 'หนี้นอกระบบ', 'สถานประกอบการโรงงาน', 'อื่นๆ']
-// one colour per type: muted, in the navy/teal family, readable side by side
-const TCOL = ['#3a6ea5', '#2a9d8f', '#e09f3e', '#d1495b', '#8d6e4f', '#5b9e5b', '#e07a5f', '#4a90b8', '#6b7a8f', '#a3aab6']
-const TC = Object.fromEntries(TYPES.map((t, i) => [t, TCOL[i]]))
-const TW = { 2024: [26, 18, 12, 9, 9, 8, 6, 5, 4, 3], 2025: [27, 17, 14, 8, 8, 9, 6, 4, 4, 3], 2026: [25, 16, 19, 7, 7, 11, 6, 3, 4, 2] }
-const SUBT = { 'เหตุเดือดร้อนรำคาญ': ['เสียงดังรบกวน', 'กลิ่นเหม็น', 'สัตว์จรจัด', 'เผา'], 'ขอความช่วยเหลือ': ['ผู้สูงอายุ', 'สงเคราะห์ผู้ป่วย', 'ทุนประกอบอาชีพ', 'ที่อยู่อาศัย'],
-  'สาธารณูปโภค': ['ประปา', 'ไฟฟ้าส่องสว่าง', 'ถนนสาธารณะ', 'บาทวิถี'], 'ร้องเรียนเจ้าหน้าที่': ['พฤติกรรม'], 'ปัญหาที่ดิน': ['ถนนส่วนบุคคล', 'ข้อพิพาทระหว่างบุคคล'],
-  'สิ่งแวดล้อม': ['น้ำเสีย', 'มลพิษ', 'เผา'], 'แจ้งเบาะแสการกระทำผิด': ['การพนัน', 'ยาเสพติด', 'แรงงานต่างด้าว'], 'หนี้นอกระบบ': ['ช่วยเหลือทางกฎหมาย'],
-  'สถานประกอบการโรงงาน': ['สถานประกอบการ', 'กลิ่นเหม็น'], 'อื่นๆ': ['อื่นๆ'] }
-const CHANNELS = ['สายด่วน 1567', 'มาด้วยตนเอง', 'ระบบ MOI', 'ไปรษณีย์', 'ส่วนราชการอื่น']
-const OFFICERS = ['นางสาวกานดา ศรีสุข', 'นายธนพล วงศ์ใหญ่', 'นางพรทิพย์ แสงทอง', 'นายวีระ ชัยมงคล', 'นางสาวอรุณี บุญมา']
+// one colour per type, per organization
+const TCOLS = { drt: ['#3a6ea5', '#2a9d8f', '#e09f3e', '#d1495b', '#8d6e4f', '#5b9e5b', '#e07a5f', '#4a90b8', '#6b7a8f', '#a3aab6'],
+  // สคบ.: warm, from the logo's red and gold, with a few cool ones to tell types apart
+  ocpb: ['#c0262d', '#e0a10b', '#2a9d8f', '#e07a3a', '#8d4f3f', '#5b7fa8', '#b5577a', '#7a8f3f', '#a3743a', '#8a7f77'] }
 const STATES = ['รอรับเรื่อง', 'ระหว่างดำเนินการ', 'ยุติ']
 const FN = ['สมชาย', 'สมหญิง', 'วิชัย', 'มาลี', 'ประเสริฐ', 'สุนีย์', 'อนันต์', 'จันทร์เพ็ญ', 'บุญเรือน', 'ศักดิ์ชัย', 'พิมพ์ใจ', 'ธีระ']
 const LN = ['ใจดี', 'มีสุข', 'ทองคำ', 'แก้วมณี', 'สุขสวัสดิ์', 'พึ่งบุญ', 'ศรีสวัสดิ์', 'รุ่งเรือง', 'บุญมี', 'จันทร์หอม']
-const SENDERS = ['สำนักงานปลัดกระทรวงมหาดไทย', 'อำเภอเมืองนครปฐม', 'อำเภอสามพราน', 'สำนักงานที่ดินจังหวัด', 'การประปาส่วนภูมิภาค', 'สถานีตำรวจภูธร', 'องค์การบริหารส่วนจังหวัด']
-const SUBW = Object.fromEntries(DISTRICTS.map((d) => [d, SUBS[d].map(() => 0.3 + rnd() * rnd() * 4)]))
+// each organization's lists and how its mock year looks; สคบ. also takes complaints from other provinces
+const MOCK = {
+  drt: { seed: 7, n: [[2024, 820], [2025, 893], [2026, 966]], cw: [45, 20, 20, 8, 7], book: ['นฐ', 'มท'],
+    types: ['เหตุเดือดร้อนรำคาญ', 'ขอความช่วยเหลือ', 'สาธารณูปโภค', 'ร้องเรียนเจ้าหน้าที่', 'ปัญหาที่ดิน', 'สิ่งแวดล้อม', 'แจ้งเบาะแสการกระทำผิด', 'หนี้นอกระบบ', 'สถานประกอบการโรงงาน', 'อื่นๆ'],
+    tw: { 2024: [26, 18, 12, 9, 9, 8, 6, 5, 4, 3], 2025: [27, 17, 14, 8, 8, 9, 6, 4, 4, 3], 2026: [25, 16, 19, 7, 7, 11, 6, 3, 4, 2] },
+    subt: { 'เหตุเดือดร้อนรำคาญ': ['เสียงดังรบกวน', 'กลิ่นเหม็น', 'สัตว์จรจัด', 'เผา'], 'ขอความช่วยเหลือ': ['ผู้สูงอายุ', 'สงเคราะห์ผู้ป่วย', 'ทุนประกอบอาชีพ', 'ที่อยู่อาศัย'],
+      'สาธารณูปโภค': ['ประปา', 'ไฟฟ้าส่องสว่าง', 'ถนนสาธารณะ', 'บาทวิถี'], 'ร้องเรียนเจ้าหน้าที่': ['พฤติกรรม'], 'ปัญหาที่ดิน': ['ถนนส่วนบุคคล', 'ข้อพิพาทระหว่างบุคคล'],
+      'สิ่งแวดล้อม': ['น้ำเสีย', 'มลพิษ', 'เผา'], 'แจ้งเบาะแสการกระทำผิด': ['การพนัน', 'ยาเสพติด', 'แรงงานต่างด้าว'], 'หนี้นอกระบบ': ['ช่วยเหลือทางกฎหมาย'],
+      'สถานประกอบการโรงงาน': ['สถานประกอบการ', 'กลิ่นเหม็น'], 'อื่นๆ': ['อื่นๆ'] },
+    channels: ['สายด่วน 1567', 'มาด้วยตนเอง', 'ระบบ MOI', 'ไปรษณีย์', 'ส่วนราชการอื่น'],
+    officers: ['นางสาวกานดา ศรีสุข', 'นายธนพล วงศ์ใหญ่', 'นางพรทิพย์ แสงทอง', 'นายวีระ ชัยมงคล', 'นางสาวอรุณี บุญมา'], off: ['นางสาวอรุณี บุญมา'],
+    senders: ['สำนักงานปลัดกระทรวงมหาดไทย', 'อำเภอเมืองนครปฐม', 'อำเภอสามพราน', 'สำนักงานที่ดินจังหวัด', 'การประปาส่วนภูมิภาค', 'สถานีตำรวจภูธร', 'องค์การบริหารส่วนจังหวัด'] },
+  ocpb: { seed: 11, n: [[2024, 410], [2025, 468], [2026, 523]], cw: [38, 30, 14, 6, 12], book: ['สคบ', 'พณ'], other: .15,
+    types: ['สินค้า', 'บริการ', 'อสังหาริมทรัพย์', 'สัญญา', 'โฆษณาและฉลาก', 'ขายตรงและขายออนไลน์'],
+    tw: { 2024: [26, 22, 10, 18, 8, 16], 2025: [24, 23, 9, 17, 8, 19], 2026: [21, 24, 8, 16, 7, 24] },
+    subt: { 'สินค้า': ['อาหารและเครื่องดื่ม', 'เครื่องใช้ไฟฟ้า', 'รถยนต์และจักรยานยนต์', 'เครื่องสำอาง'], 'บริการ': ['ขนส่งและการเดินทาง', 'ท่องเที่ยวและที่พัก', 'ความงามและสุขภาพ', 'โทรศัพท์และอินเทอร์เน็ต'],
+      'อสังหาริมทรัพย์': ['บ้านจัดสรร', 'อาคารชุด'], 'สัญญา': ['เช่าซื้อ', 'สินเชื่อและบัตรเครดิต', 'สถานออกกำลังกาย'], 'โฆษณาและฉลาก': ['โฆษณาเกินจริง', 'ฉลากไม่ถูกต้อง'],
+      'ขายตรงและขายออนไลน์': ['ขายตรง', 'สั่งซื้อออนไลน์ไม่ได้รับของ'] },
+    channels: ['สายด่วน 1166', 'เว็บไซต์', 'ยื่นด้วยตนเอง', 'ไปรษณีย์', 'แอปพลิเคชัน'],
+    officers: ['นางสาวกนกพร ใจดี', 'นายธนวัฒน์ มั่นคง', 'นางสาวพิมพ์ชนก แสงทอง', 'นายวีรยุทธ ศรีสุข'], off: [],
+    senders: ['สำนักงานคณะกรรมการคุ้มครองผู้บริโภค', 'สำนักงานพาณิชย์จังหวัดนครปฐม', 'สำนักงานสาธารณสุขจังหวัดนครปฐม', 'สำนักงานขนส่งจังหวัดนครปฐม', 'สถานีตำรวจภูธร'] },
+}
+const PROVS = ['ราชบุรี', 'กาญจนบุรี', 'สุพรรณบุรี', 'กรุงเทพมหานคร', 'นนทบุรี', 'สมุทรสาคร']
+const TYPES = [], TC = {}, TW = {}, SUBT = {}, CHANNELS = [], OFFICERS = [], SENDERS = []
+const fillA = (a, v) => { a.length = 0; a.push(...v) }, setO = (o, v) => { for (const k in o) delete o[k]; Object.assign(o, v) }
 
 const iso = (d) => d.toISOString().slice(0, 10)
 const days = (a, b = TODAY) => Math.max(0, Math.round((b - new Date(a + 'T09:00:00')) / 864e5))
 const REC = [], DOCS = { report: [], 'extra-doc': [] }
-for (const [y, n] of [[2024, 820], [2025, 893], [2026, 966]]) {
-  const end = y === 2026 ? new Date('2026-12-12') : new Date(y, 11, 31)
-  const dates = Array.from({ length: n }, () => { const s = new Date(y, 0, 1).getTime(); return new Date(s + Math.pow(rnd(), y === 2026 ? .92 : 1) * (end - s)) }).sort((a, b) => a - b)
-  dates.forEach((d, i) => {
-    const district = wpick(DISTRICTS, DW), type = wpick(TYPES, TW[y]), sub = pick(SUBT[type]), sd = wpick(SUBS[district], SUBW[district])
-    const age = days(iso(d)), pc = y < 2026 ? .93 : Math.min(.8, age / 380)
-    const state = rnd() < pc ? 'ยุติ' : (rnd() < (age > 20 ? .78 : .35) ? 'ระหว่างดำเนินการ' : 'รอรับเรื่อง')
-    REC.push({ keyId: `R${y}${String(i + 1).padStart(4, '0')}`, id: `${String(i + 1).padStart(4, '0')}/${y + 543}`, acceptDate: iso(d), channel: wpick(CHANNELS, [45, 20, 20, 8, 7]),
-      reporter: `${pick(FN)} ${pick(LN)}`, district, subDistrict: sd, type, subType: sub, state, officer: pick(OFFICERS),
-      topic: `${sub} หมู่ ${1 + Math.floor(rnd() * 12)} ต.${sd}`, description: `ผู้ร้องแจ้งปัญหา${sub}ในพื้นที่ ต.${sd} อ.${district} ขอให้หน่วยงานที่เกี่ยวข้องตรวจสอบและแก้ไข`,
-      address: `หมู่ ${1 + Math.floor(rnd() * 12)} ต.${sd} อ.${district}`, contact: '—', remark: '', rev: 1 })
-  })
+function mock(org) {
+  const M = MOCK[org]; seed = M.seed
+  fillA(TYPES, M.types); setO(TC, Object.fromEntries(TYPES.map((t, i) => [t, TCOLS[org][i % TCOLS[org].length]]))); setO(TW, M.tw); setO(SUBT, M.subt)
+  fillA(CHANNELS, M.channels); fillA(OFFICERS, M.officers); fillA(SENDERS, M.senders)
+  REC.length = 0; DOCS.report.length = 0; DOCS['extra-doc'].length = 0
+  const SUBW = Object.fromEntries(DISTRICTS.map((d) => [d, SUBS[d].map(() => 0.3 + rnd() * rnd() * 4)]))
+  for (const [y, n] of M.n) {
+    const end = y === 2026 ? new Date('2026-12-12') : new Date(y, 11, 31)
+    const dates = Array.from({ length: n }, () => { const s = new Date(y, 0, 1).getTime(); return new Date(s + Math.pow(rnd(), y === 2026 ? .92 : 1) * (end - s)) }).sort((a, b) => a - b)
+    dates.forEach((d, i) => {
+      let district = wpick(DISTRICTS, DW), sd = ''
+      const type = wpick(TYPES, TW[y]), sub = pick(SUBT[type])
+      sd = wpick(SUBS[district], SUBW[district])
+      const province = M.other && rnd() < M.other ? pick(PROVS) : ''
+      if (province) { district = ''; sd = '' }
+      const where = province ? `จ.${province}` : `ต.${sd}`
+      const age = days(iso(d)), pc = y < 2026 ? .93 : Math.min(.8, age / 380)
+      const state = rnd() < pc ? 'ยุติ' : (rnd() < (age > 20 ? .78 : .35) ? 'ระหว่างดำเนินการ' : 'รอรับเรื่อง')
+      REC.push({ keyId: `R${y}${String(i + 1).padStart(4, '0')}`, id: `${String(i + 1).padStart(4, '0')}/${y + 543}`, acceptDate: iso(d), channel: wpick(CHANNELS, M.cw),
+        reporter: `${pick(FN)} ${pick(LN)}`, district, subDistrict: sd, province, type, subType: sub, state, officer: pick(OFFICERS),
+        topic: `${sub} หมู่ ${1 + Math.floor(rnd() * 12)} ${where}`, description: `ผู้ร้องแจ้งปัญหา${sub}ในพื้นที่ ${province ? where : `ต.${sd} อ.${district}`} ขอให้หน่วยงานที่เกี่ยวข้องตรวจสอบและแก้ไข`,
+        address: `หมู่ ${1 + Math.floor(rnd() * 12)} ${province ? where : `ต.${sd} อ.${district}`}`, contact: '—', remark: '', rev: 1 })
+    })
+  }
+  let rn = 0, xn = 0
+  REC.forEach((r) => (r.pin = false))
+  REC.filter((r) => r.acceptDate.startsWith('2026') && r.state !== 'ยุติ' && days(r.acceptDate) > 60).filter((_, i) => i % 9 === 0).slice(0, 3).forEach((r) => (r.pin = true))
+  for (const r of REC) {
+    if (r.state === 'ยุติ' && rnd() < .3) { const d = new Date(new Date(r.acceptDate).getTime() + (10 + rnd() * 60) * 864e5); if (d < TODAY) DOCS.report.push({ keyId: 'P' + ++rn, id: `${String(rn).padStart(4, '0')}/${d.getFullYear() + 543}`, acceptDate: iso(d), sender: pick(SENDERS), bookNumber: `${M.book[0]} ${Math.floor(rnd() * 900) + 100}/${Math.floor(rnd() * 9000) + 1000}`, ref: r.id, topic: `รายงานผล ${r.topic}`, officer: r.officer }) }
+    if (rnd() < .06) { xn++; DOCS['extra-doc'].push({ keyId: 'X' + xn, id: `${String(xn).padStart(4, '0')}/${Number(r.acceptDate.slice(0, 4)) + 543}`, acceptDate: r.acceptDate, sender: pick(SENDERS), bookNumber: `${M.book[1]} ${Math.floor(rnd() * 900) + 100}/${Math.floor(rnd() * 9000) + 1000}`, ref: pick(['สำเนาคำร้อง 1 ชุด', 'ภาพถ่าย 4 แผ่น', 'แผนที่ 1 แผ่น', '—']), topic: `แจ้งเวียน${pick(['แนวทางรับเรื่อง', 'ผลการประชุม', 'ขอข้อมูลสถิติ', 'การติดตามเรื่อง'])}`, officer: pick(OFFICERS) }) }
+  }
 }
-let rn = 0, xn = 0
-REC.forEach((r) => (r.pin = false))
-REC.filter((r) => r.acceptDate.startsWith('2026') && r.state !== 'ยุติ' && days(r.acceptDate) > 60).filter((_, i) => i % 9 === 0).slice(0, 3).forEach((r) => (r.pin = true))
-for (const r of REC) {
-  if (r.state === 'ยุติ' && rnd() < .3) { const d = new Date(new Date(r.acceptDate).getTime() + (10 + rnd() * 60) * 864e5); if (d < TODAY) DOCS.report.push({ keyId: 'P' + ++rn, id: `${String(rn).padStart(4, '0')}/${d.getFullYear() + 543}`, acceptDate: iso(d), sender: pick(SENDERS), bookNumber: `นฐ ${Math.floor(rnd() * 900) + 100}/${Math.floor(rnd() * 9000) + 1000}`, ref: r.id, topic: `รายงานผล ${r.topic}`, officer: r.officer }) }
-  if (rnd() < .06) { xn++; DOCS['extra-doc'].push({ keyId: 'X' + xn, id: `${String(xn).padStart(4, '0')}/${Number(r.acceptDate.slice(0, 4)) + 543}`, acceptDate: r.acceptDate, sender: pick(SENDERS), bookNumber: `มท ${Math.floor(rnd() * 900) + 100}/${Math.floor(rnd() * 9000) + 1000}`, ref: pick(['สำเนาคำร้อง 1 ชุด', 'ภาพถ่าย 4 แผ่น', 'แผนที่ 1 แผ่น', '—']), topic: `แจ้งเวียน${pick(['แนวทางรับเรื่อง', 'ผลการประชุม', 'ขอข้อมูลสถิติ', 'การติดตามเรื่อง'])}`, officer: pick(OFFICERS) }) }
-}
+mock(ORG.id)
 
 /* ================= helpers ================= */
 const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
@@ -815,15 +864,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, calm() ? 0 : ms))
 const yearWord = () => (S.range ? rangeText() : S.year ? `ปี ${be(S.year)}` : 'ทุกปี')
 const countBy = (list, f) => { const m = new Map(); for (const r of list) { const k = f(r); m.set(k, (m.get(k) || 0) + 1) } return m }
 // sequential ramp for maps and grids: pale teal -> navy, the same family as the accent
-const RAMPS = { light: [[238, 245, 247], [170, 214, 216], [86, 152, 178], [50, 96, 150], [27, 50, 92]], dark: [[30, 42, 58], [36, 78, 96], [52, 124, 150], [92, 168, 206], [170, 214, 245]] }
+const RAMPS = { drt: { light: [[238, 245, 247], [170, 214, 216], [86, 152, 178], [50, 96, 150], [27, 50, 92]], dark: [[30, 42, 58], [36, 78, 96], [52, 124, 150], [92, 168, 206], [170, 214, 245]] },
+  // สคบ.: pale gold -> deep red, the logo's colours
+  ocpb: { light: [[252, 246, 232], [247, 214, 140], [232, 146, 62], [190, 48, 44], [112, 18, 24]], dark: [[44, 30, 26], [98, 44, 34], [168, 62, 44], [228, 132, 58], [248, 206, 110]] } }
 const dark = () => document.documentElement.dataset.theme === 'dark'
 const onRamp = () => (dark() ? '#0b1220' : '#fff')
-const ramp = (a) => { const RAMP = RAMPS[dark() ? 'dark' : 'light']; a = Math.max(0, Math.min(1, a)); const x = a * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(x)), f = x - i
+const ramp = (a) => { const RAMP = RAMPS[ORG.id][dark() ? 'dark' : 'light']; a = Math.max(0, Math.min(1, a)); const x = a * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(x)), f = x - i
   return `rgb(${RAMP[i].map((v, j) => Math.round(v + (RAMP[i + 1][j] - v) * f)).join(' ')})` }
 const tint = (hex, a) => `color-mix(in srgb, ${hex} ${Math.round(8 + a * 92)}%, var(--card))`
 
 const S = { view: 'overview', year: '2026', district: '', reg: 'record', q: '', st: '', sort: 'acceptDate', desc: true, limit: 60, sel: -1, open: null, edit: null, dlg: null,
-  newCol: { type: '#b5835a', sub: '#c0567a' }, ren: null, tot: 'bar', pick: new Set(), range: null, mapLevel: 'sub', mapType: '', bars: 'month', pdf: null, off: new Set(['นางสาวอรุณี บุญมา']), pull: 1, last: { year: '2026', district: 'เมืองนครปฐม' },
+  newCol: { type: '#b5835a', sub: '#c0567a' }, ren: null, tot: 'bar', pick: new Set(), range: null, mapLevel: 'sub', mapType: '', bars: 'month', pdf: null, off: new Set(MOCK[ORG.id].off), pull: 1, last: { year: '2026', district: 'เมืองนครปฐม' },
   f: { type: [], state: [], channel: [], officer: [], sender: [] } }
 const FACETS = { type: ['ประเภท', () => TYPES], state: ['สถานะ', () => STATES], channel: ['ช่องทาง', () => CHANNELS], officer: ['เจ้าหน้าที่', () => OFFICERS], sender: ['ผู้ส่ง', () => SENDERS] }
 const facetsHere = () => (S.view === 'ledger' && S.reg !== 'record' ? ['sender', 'officer'] : ['type', 'state', 'channel', 'officer'])
@@ -1319,7 +1370,7 @@ function rowCells(r) {
   if (S.reg === 'record') {
     const a = days(r.acceptDate), done = r.state === 'ยุติ', late = isLate(r)
     return `${idc}<td><span class="tp">${esc(r.topic)}</span><span class="sub">${esc(r.reporter)}${(rep = replies().get(r.id)) ? `<span class="rep" title="หนังสือรายงานผล ${rep.map((d) => d.id).join(', ')}">ตอบแล้ว ${esc(rep[0].id)}${rep.length > 1 ? ` +${rep.length - 1}` : ''}</span>` : ''}</span></td><td class="col-hide"><span class="tdot" style="background:${TC[r.type]}"></span>${esc(r.type)}<span class="sub" style="padding-left:14px">${esc(r.subType)}</span></td>
-      <td class="col-hide">${esc(r.district)}<span class="sub">${esc(r.subDistrict)}</span></td>
+      <td class="col-hide">${esc(r.district || r.province)}<span class="sub">${esc(r.subDistrict)}</span></td>
       <td class="r">${done ? '<span style="color:var(--t3)">—</span>' : `<span class="age ${late ? 'late' : ''}"><i><b style="width:${Math.min(100, (a / 90) * 100)}%"></b></i>${a}</span>`}</td><td><button class="stq" data-stc="${r.keyId}" title="เปลี่ยนสถานะ" aria-haspopup="menu">${pill(r.state)}<span class="car" aria-hidden="true">▾</span></button></td>`
   }
   return `${idc}<td><span class="tp">${esc(r.topic)}</span><span class="sub">${esc(r.sender)}</span></td><td class="col-hide num" style="font-size:13px">${esc(r.bookNumber)}</td>
@@ -1368,7 +1419,7 @@ function renderLayer() {
         <div class="track ${late ? 'late' : ''}"><i style="width:${(a / span) * 100}%"></i><span class="m30" style="left:${(LATE / span) * 100}%"></span></div>
         <div class="track-l"><span>รับ ${fmt(r.acceptDate)}</span><span>${LATE} วัน</span><span>วันนี้</span></div></div>`}
       ${metaCells([[['เลขที่', `<span class="num">${esc(r.id || 'รอเลขรับ')}</span>`], ['วันที่รับ', fmt(r.acceptDate)]], [['ผู้ร้อง', esc(r.reporter)], ['ช่องทาง', esc(r.channel)]], [['ที่อยู่', esc(r.address)], ['ติดต่อ', esc(r.contact)]],
-        [['อำเภอ', esc(r.district)], ['ตำบล', esc(r.subDistrict)]], [['ประเภท', r.type ? `<span class="tdot" style="background:${TC[r.type]}"></span>${esc(r.type)}` : ''], ['ประเภทย่อย', esc(r.subType)]], [['เจ้าหน้าที่', esc(r.officer)], ['สถานะ', esc(r.state)]], ...(r.remark ? [[['หมายเหตุ', esc(r.remark)]]] : [])])}
+        r.province ? [['จังหวัด', esc(r.province)]] : [['อำเภอ', esc(r.district)], ['ตำบล', esc(r.subDistrict)]], [['ประเภท', r.type ? `<span class="tdot" style="background:${TC[r.type]}"></span>${esc(r.type)}` : ''], ['ประเภทย่อย', esc(r.subType)]], [['เจ้าหน้าที่', esc(r.officer)], ['สถานะ', esc(r.state)]], ...(r.remark ? [[['หมายเหตุ', esc(r.remark)]]] : [])])}
       ${near.length ? `<div class="near"><p class="sec">ต.${esc(r.subDistrict)} ปี ${be(yr)} <b class="num">${nf(near.length)}</b> เรื่อง · ประเภทเดียวกัน <b class="num">${nf(near.filter((x) => x.type === r.type).length)}</b></p>
         <div class="mbars">${mc.map((c, i) => `<i class="${i === mo ? 'me' : ''} ${c ? '' : 'z'}" style="--h:${c ? Math.max(10, (c / mmx) * 100) : 0}%;--i:${i}" title="${MON[i]} · ${nf(c)} เรื่อง"></i>`).join('')}</div>
         <div class="mbars-l">${MON.map((m, i) => `<span class="${i === mo ? 'me' : ''}">${m}</span>`).join('')}</div></div>` : ''}
@@ -1405,6 +1456,7 @@ function renderForm() {
   let body, foot
     const e = S.edit, er = e.err || {}
     if (!e.register && e.anon === undefined) e.anon = ANONS.includes(String(e.reporter || '').trim())
+    if (!e.register && e.other === undefined) e.other = ORG.province && !!e.province
     const NEED = e.register ? [] : ['topic', 'reporter']
     const sel = (k, l, list, opt0) => `<label>${l}<select class="field ${er[k] ? 'bad' : ''}" data-draft="${k}">${opt0 ? `<option value="">${opt0}</option>` : ''}${list.map((v) => { const [val, lab] = Array.isArray(v) ? v : [v, v]; return `<option value="${esc(val)}" ${e[k] === val ? 'selected' : ''}>${esc(lab)}</option>` }).join('')}</select>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
     const inp = (k, l, t = 'text') => `<label>${l}<input class="field ${er[k] ? 'bad' : ''}" type="${t}" data-draft="${k}" value="${esc(e[k])}" ${NEED.includes(k) ? 'placeholder="ต้องกรอก"' : ''}>${er[k] ? `<span class="err">${er[k]}</span>` : ''}</label>`
@@ -1416,7 +1468,8 @@ function renderForm() {
       <label>รายละเอียด<textarea class="field" rows="4" data-draft="description">${esc(e.description)}</textarea></label>
       <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
       <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS, 'ต้องเลือก')}</div>
-      <div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'ต้องเลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>
+      ${ORG.province ? `<div class="lbl">จังหวัด<div class="seg" data-seg="form-prov" role="group" aria-label="จังหวัด">${[['0', 'นครปฐม'], ['1', 'อื่น']].map(([v, l]) => `<button type="button" data-draft-prov="${v}" aria-pressed="${e.other === (v === '1')}">${l}</button>`).join('')}</div></div>` : ''}
+      ${e.other ? inp('province', 'ชื่อจังหวัด') : `<div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'ต้องเลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>`}
       <div class="row">${sel('type', 'ประเภท', TYPES, 'ต้องเลือก')}${sel('subType', 'ประเภทย่อย', SUBT[e.type] || [], 'ไม่ระบุ')}</div>
       ${e.state === WAIT ? `<label>เจ้าหน้าที่<input class="field" value="ยังไม่มอบหมาย · อยู่ในคิวรอรับเรื่อง" disabled></label>` : sel('officer', 'เจ้าหน้าที่ (งานค้าง)', offs.map((o) => [o, `${o} (${nf(ld.get(o) || 0)})`]), 'ยังไม่มอบหมาย')}
       <div class="lbl">สถานะ<div class="seg" data-seg="form-st" role="group" aria-label="สถานะ">${STATES.map((s) => `<button type="button" data-draft-st="${s}" aria-pressed="${e.state === s}"><span class="dot" style="background:${SC[s][0]};margin-right:6px"></span>${s}</button>`).join('')}</div></div>
@@ -1697,46 +1750,44 @@ document.addEventListener('mouseover', (e) => {
   if (h.getAttribute('d') !== d) { h.classList.remove('on'); h.setAttribute('d', d); void h.getBoundingClientRect() }
   h.style.fill = c.style.fill; h.classList.add('on')
 })
-/* easter egg: the logo chimes and throws a little burst; five quick clicks set off the big one */
-let egg = { n: 0, t: 0, ac: null }
-function chime(notes, gap = .09, dur = .9) {
-  try {
-    const ac = egg.ac || (egg.ac = new (window.AudioContext || window.webkitAudioContext)()), t0 = ac.currentTime + .01, out = ac.createGain()
-    out.gain.value = .16; out.connect(ac.destination)
-    notes.forEach((f, i) => { for (const [mul, g] of [[1, 1], [2.01, .25], [3.98, .08]]) { const o = ac.createOscillator(), v = ac.createGain(), t = t0 + i * gap
-      o.type = 'sine'; o.frequency.value = f * mul; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + .012); v.gain.exponentialRampToValueAtTime(.0008, t + dur)
-      o.connect(v); v.connect(out); o.start(t); o.stop(t + dur + .05) } })
-  } catch {}
+/* ---- the logo switches organization: it flips, and the other one's colours spread out from it ---- */
+function brandSync() {
+  const b = $('brand'), img = b.querySelector('img')
+  img.src = ORG.logo; img.alt = ORG.alt; b.title = `${ORG.name} · คลิกเพื่อสลับหน่วยงาน`
+  const intro = document.querySelector('#intro img'); if (intro) intro.src = ORG.logo
+  document.title = `ทะเบียนเรื่องร้องเรียน · ${ORG.name}`
+  const fav = document.querySelector('link[rel=icon]'); if (fav) fav.href = ORG.logo
+  document.documentElement.dataset.org = ORG.id
 }
-function burst(x, y, n, big) {
-  if (calm()) return
-  const cols = ['#d1495b', '#1f3b63', '#3a6ea5', '#e09f3e', '#2a9d8f', '#ffffff']
-  for (let i = 0; i < n; i++) {
-    const p = document.createElement('i'), a = big ? Math.random() * Math.PI * 2 : -Math.PI / 2 + (Math.random() - .5) * 2.6, v = (big ? 260 : 110) + Math.random() * (big ? 420 : 120)
-    const dx = Math.cos(a) * v, dy = Math.sin(a) * v, s = 5 + Math.random() * (big ? 8 : 5), sq = Math.random() < .5
-    p.className = 'egg'; Object.assign(p.style, { left: x + 'px', top: y + 'px', width: s + 'px', height: (sq ? s * .5 : s) + 'px', background: cols[i % cols.length], borderRadius: sq ? '2px' : '50%' })
-    document.body.append(p)
-    const dur = (big ? 1500 : 800) + Math.random() * 500
-    p.animate([{ transform: 'translate(-50%,-50%) rotate(0)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx * .6}px), calc(-50% + ${dy * .6}px)) rotate(${Math.random() * 540}deg)`, opacity: 1, offset: .55 },
-      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy + (big ? 420 : 160)}px)) rotate(${Math.random() * 900}deg)`, opacity: 0 }], { duration: dur, easing: 'cubic-bezier(.2,.6,.4,1)' }).finished.then(() => p.remove())
+let switching = false
+async function switchOrg() {
+  if (switching || busyOn) return
+  switching = true
+  const next = ORG.id === 'drt' ? ORGS.ocpb : ORGS.drt, h = document.documentElement, img = $('brand').querySelector('img')
+  const flip = (a, b, ms, ease) => (calm() ? Promise.resolve() : img.animate([{ transform: `perspective(320px) rotateY(${a}deg)` }, { transform: `perspective(320px) rotateY(${b}deg)` }], { duration: ms, easing: ease, fill: 'forwards' }).finished)
+  await flip(0, 90, 260, 'cubic-bezier(.55,0,.8,.3)')
+  ORG = next; mock(next.id); _repN = -1; _byN = -1
+  try { localStorage.setItem('drt-org', next.id) } catch {}
+  // what was open, the filters, undo and back/forward all belong to the other organization's data
+  UNDO.length = 0; REDO.length = 0; HIST.length = 0; FWD.length = 0; here = null
+  Object.assign(S, { open: null, edit: null, dlg: null, pdf: null, sel: -1, q: '', st: '', district: '', range: null, mapType: '', limit: 60, pick: new Set() })
+  for (const k in S.f) S.f[k] = []
+  S.off = new Set(MOCK[next.id].off)
+  const apply = () => {
+    img.getAnimations().forEach((a) => a.cancel()); img.style.transform = 'perspective(320px) rotateY(-90deg)'
+    brandSync(); renderLayer(); renderForm(); render(false); navSync()
   }
+  const land = () => { const a = flip(-90, 0, 520, 'cubic-bezier(.3,1.4,.5,1)'); img.style.transform = ''; a.then(() => img.getAnimations().forEach((x) => x.cancel())) }
+  if (document.startViewTransition && !calm() && !document.hidden) {
+    const b = img.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2
+    h.style.setProperty('--cx', x + 'px'); h.style.setProperty('--cy', y + 'px'); h.style.setProperty('--cr', Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 'px')
+    h.dataset.vtheme = 1
+    const vt = document.startViewTransition(apply)
+    vt.ready.then(land, land); vt.finished.catch(() => {}).finally(() => { delete h.dataset.vtheme; switching = false })
+  } else { apply(); land(); switching = false }
+  toast(next.name)
 }
-$('brand').addEventListener('click', (e) => {
-  e.preventDefault()
-  const now = Date.now(); egg.n = now - egg.t < 700 ? egg.n + 1 : 1; egg.t = now
-  const img = $('brand').querySelector('img'), b = img.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2
-  const scale = [523.3, 587.3, 659.3, 784, 880] // C D E G A
-  if (egg.n >= 5) {
-    egg.n = 0
-    chime([523.3, 659.3, 784, 1046.5, 1318.5], .07, 1.4)
-    if (!calm()) img.animate([{ transform: 'rotate(0) scale(1)' }, { transform: 'rotate(-12deg) scale(1.25)', offset: .25 }, { transform: 'rotate(360deg) scale(1.1)', offset: .75 }, { transform: 'rotate(360deg) scale(1)' }], { duration: 1000, easing: 'cubic-bezier(.3,.7,.3,1)' })
-    burst(x, y, 90, true); setTimeout(() => burst(innerWidth / 2, innerHeight * .35, 70, true), 180)
-    return toast('ศูนย์ดำรงธรรม 1567 · ยินดีรับใช้ประชาชน')
-  }
-  chime([scale[egg.n - 1], scale[egg.n - 1] * 1.5], .06, .7)
-  if (!calm()) img.animate([{ transform: 'scale(1)' }, { transform: `scale(${1.12 + egg.n * .03}) rotate(${egg.n % 2 ? -8 : 8}deg)`, offset: .35 }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.3,1.6,.5,1)' })
-  burst(x, y + 8, 10 + egg.n * 4)
-})
+$('brand').addEventListener('click', (e) => { e.preventDefault(); switchOrg() })
 // same screen, new figures: only card contents change
 function refresh(nav) {
   syncHead()
@@ -1772,7 +1823,7 @@ document.addEventListener('pointerdown', (e) => {
 })
 document.addEventListener('click', (e) => {
   if ($('pop').firstChild && !e.target.closest('.pop,#fbtn,.palpop,[data-recolor],.stpop,[data-stc],#rngb')) { if ($('pop').querySelector('.palpop,.stpop')) $('pop').innerHTML = ''; else closeFilter() }
-  const t = e.target.closest('[data-go],[data-set],[data-act],[data-open],[data-sort],[data-jump],[data-draft-st],[data-draft-anon],[data-cell],[data-go-area],[data-all],[data-f],[data-unf],[data-pickf],[data-subq],[data-offtog],[data-pdfm],[data-pdfv],[data-pin],[data-recolor],[data-newcol],[data-setcol],[data-rename],[data-add],[data-chk],[data-chkall],[data-chkcell],[data-stc],[data-stset],[data-offjump],[data-rq],[data-pdfper]')
+  const t = e.target.closest('[data-go],[data-set],[data-act],[data-open],[data-sort],[data-jump],[data-draft-st],[data-draft-anon],[data-draft-prov],[data-cell],[data-go-area],[data-all],[data-f],[data-unf],[data-pickf],[data-subq],[data-offtog],[data-pdfm],[data-pdfv],[data-pin],[data-recolor],[data-newcol],[data-setcol],[data-rename],[data-add],[data-chk],[data-chkall],[data-chkcell],[data-stc],[data-stset],[data-offjump],[data-rq],[data-pdfper]')
   if (!t) return
   if (t.dataset.go) return go(t.dataset.go)
   if (t.dataset.pin) { const r = find(t.dataset.pin), v = !r.pin; S.flash = r.keyId; return commit(`${v ? 'ปักหมุด' : 'เลิกปักหมุด'} ${r.id || r.topic}`, () => (r.pin = v), () => (r.pin = !v)) }
@@ -1811,6 +1862,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.dataset.sort) { const k = t.dataset.sort; S.desc = S.sort === k ? !S.desc : true; S.sort = k; return renderRows() }
   if (t.dataset.open) { S.open = t.dataset.open; S.edit = null; if (S.view === 'ledger') { S.sel = S.list.findIndex((r) => r.keyId === S.open); renderRows() } return renderLayer() }
+  if (t.dataset.draftProv) { S.edit.other = t.dataset.draftProv === '1'; if (S.edit.other && S.edit.province === OTHER_PROV) S.edit.province = ''; if (S.edit.err) delete S.edit.err.district; return renderForm() }
   if (t.dataset.draftAnon) { S.edit.anon = t.dataset.draftAnon === '1'; return renderForm() }
   if (t.dataset.draftSt) { const was = S.edit.state === WAIT; S.edit.state = t.dataset.draftSt; if (was !== (S.edit.state === WAIT)) return renderForm(); t.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === t)); return thumbs() }
   const a = t.dataset.act
@@ -1825,19 +1877,21 @@ document.addEventListener('click', (e) => {
   if (a === 'close') { S.open = null; S.edit = null; S.dlg = null; return renderLayer() }
   if (a === 'new' || a === 'edit') { const b = t.getBoundingClientRect(); S.fo = [b.left + b.width / 2 - innerWidth / 2, b.top + b.height / 2 - innerHeight / 2] }
   if (a === 'new' && S.edit) { S.edit = null; return renderLayer() }
-  if (a === 'new') { S.edit = { topic: '', description: '', reporter: '', channel: '', district: '', subDistrict: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '' }; return renderForm() }
+  if (a === 'new') { S.edit = { topic: '', description: '', reporter: '', channel: '', district: '', subDistrict: '', province: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '' }; return renderForm() }
   if (a === 'edit') { S.edit = { ...find(S.open) }; return renderLayer() }
   if (a === 'cancel') { S.edit = null; return renderForm() }
   if (a === 'save') {
     const e = S.edit, err = {}
     if (e.id && e.id.trim()) { const n = normId(e.id, e.acceptDate); if (!n) err.id = 'รูปแบบ 0123/2569'; else if (REC.some((x) => x.id === n && x.keyId !== e.keyId)) err.id = `เลข ${n} มีแล้ว`; else e.id = n } else e.id = ''
-      const must = { topic: 'ใส่หัวข้อ', ...(e.anon ? {} : { reporter: 'ใส่ชื่อผู้ร้อง' }), channel: 'เลือกช่องทาง', district: 'เลือกอำเภอ', type: 'เลือกประเภท' }
+      const must = { topic: 'ใส่หัวข้อ', ...(e.anon ? {} : { reporter: 'ใส่ชื่อผู้ร้อง' }), channel: 'เลือกช่องทาง', ...(e.other ? {} : { district: 'เลือกอำเภอ' }), type: 'เลือกประเภท' }
       for (const [k, m] of Object.entries(must)) if (!String(e[k] ?? '').trim()) err[k] = m
     if (Object.keys(err).length) { e.err = err; return renderLayer() }
     delete e.err; S.edit = null
     if (e.anon) e.reporter = ANON
     if (!e.register && e.state === WAIT) e.officer = ''
     delete e.anon
+    if (!e.register) { if (e.other) { e.province = String(e.province ?? '').trim() && e.province !== OTHER_PROV ? e.province.trim() : OTHER_PROV; e.district = ''; e.subDistrict = '' } else if (ORG.province) e.province = '' }
+    delete e.other
     for (const k of e.register ? ['topic', 'description', 'sender', 'bookNumber'] : ['topic', 'description', 'reporter', 'address', 'contact']) if (!String(e[k] ?? '').trim()) e[k] = '-'
     if (e.keyId) {
       const rec = find(e.keyId), before = { ...rec }, after = { ...rec, ...e, rev: rec.rev + 1 }
@@ -1964,6 +2018,7 @@ function menu(hide, quiet) {
   try { localStorage.setItem('drt-menu', hide ? 'off' : 'on') } catch {}
   if (!quiet) setTimeout(thumbs, 520)
 }
+brandSync()
 let saved = null; try { saved = localStorage.getItem('drt-theme') } catch {}
 setTheme(saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'))
 setInterval(syncText, 15e3); syncText(); urSync()
@@ -1993,7 +2048,7 @@ const SU = { step: 0, mode: 'script', busy: false }
 function setupHTML() {
   const dots = `<div class="su-dots" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${i === SU.step ? 'on' : i < SU.step ? 'done' : ''}"></i>`).join('')}</div>`
   const steps = [
-    `<h1>ทะเบียนเรื่องร้องเรียน</h1><p>ศูนย์ดำรงธรรม จังหวัดนครปฐม<br>รับเรื่อง ติดตามสถานะ และดูสถิติ ในเครื่องเดียว ข้อมูลทุกเครื่องใช้ Google Sheet เดียวกัน</p>
+    `<h1>ทะเบียนเรื่องร้องเรียน</h1><p>${esc(ORG.name)}<br>รับเรื่อง ติดตามสถานะ และดูสถิติ ในเครื่องเดียว ข้อมูลทุกเครื่องใช้ Google Sheet เดียวกัน</p>
      <div class="su-acts"><button class="btn btn-p su-big" data-su="next">เริ่มตั้งค่า</button></div>`,
     `<h1>เชื่อมต่อ Google Sheet</h1><p>ใช้ชีตเดียวกับเครื่องอื่นในศูนย์ ข้อมูลจะซิงก์กันเอง</p>
      <div class="seg su-seg" data-seg="sumode" role="group" aria-label="วิธีเชื่อมต่อ">${[['script', 'Apps Script'], ['service', 'บัญชีบริการ (JSON)']].map(([k, l]) => `<button data-su-mode="${k}" aria-pressed="${SU.mode === k}">${l}</button>`).join('')}</div>
@@ -2011,7 +2066,7 @@ function setupHTML() {
      <ul class="su-regs" id="su-regs">${[['record', 'เรื่องร้องเรียน', REC.length], ['report', 'หนังสือรายงานผล', DOCS.report.length], ['extra-doc', 'หนังสือเข้าอื่น', DOCS['extra-doc'].length]].map(([k, l, n]) => `<li data-r="${k}" data-n="${n}"><span>${l}</span><b class="num">—</b></li>`).join('')}</ul>
      <div class="su-acts"><button class="btn btn-p su-big" data-su="enter" disabled>เข้าสู่ระบบ</button></div>`,
   ]
-  return `<div class="su-card"><img class="su-logo" src="logo-1567.png" alt="ศูนย์ดำรงธรรม 1567 จังหวัดนครปฐม">${dots}<div class="su-step" style="--dir:${SU.dir || 1}">${steps[SU.step]}</div>
+  return `<div class="su-card"><img class="su-logo" src="${ORG.logo}" alt="${esc(ORG.alt)}">${dots}<div class="su-step" style="--dir:${SU.dir || 1}">${steps[SU.step]}</div>
     ${SU.step < 2 ? '<button class="su-skip" data-su="skip">ตั้งค่าภายหลัง</button>' : ''}</div>`
 }
 function drawSetup() { $('setup').innerHTML = setupHTML(); thumbs(); if (SU.step === 1) setTimeout(() => $('su-sheet')?.focus(), 300) }

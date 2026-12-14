@@ -46,7 +46,7 @@ var recordReg = &register{
 	name: store.RegRecord, table: "records", scope: "1 = 1",
 	tab:     func(s store.Settings) string { return s.RecordTab },
 	lastCol: lastDataCol, colRev: colRev, dateCol: 3,
-	extra: []string{"SubDistrict"}, // AG (colSubDist)
+	extra: []string{"SubDistrict", "Province"}, // AG (colSubDist), AH (colProvince)
 	parse: func(row []any) (string, any, bool) {
 		r, unparsed := fromRow(row)
 		return r.KeyID, r, unparsed
@@ -55,25 +55,25 @@ var recordReg = &register{
 		r := v.(store.Record)
 		_, err := tx.ExecContext(ctx, `INSERT INTO records (key_id, id, key, accept_date, receive_date, channel,
 			reporter, address, contact, description, district, type, sub_type, state, officer, remark, pin,
-			topic, rev, updated_at, deleted_at, sub_district) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+			topic, rev, updated_at, deleted_at, sub_district, province) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 			ON CONFLICT(key_id) DO UPDATE SET id = excluded.id, key = excluded.key, accept_date = excluded.accept_date,
 			receive_date = excluded.receive_date, channel = excluded.channel, reporter = excluded.reporter,
 			address = excluded.address, contact = excluded.contact, description = excluded.description,
 			district = excluded.district, type = excluded.type, sub_type = excluded.sub_type, state = excluded.state,
 			officer = excluded.officer, remark = excluded.remark, pin = excluded.pin, topic = excluded.topic, deleted_at = excluded.deleted_at,
-			sub_district = excluded.sub_district,
+			sub_district = excluded.sub_district, province = excluded.province,
 			updated_at = CASE WHEN records.rev = excluded.rev THEN records.updated_at ELSE excluded.updated_at END,
 			rev = excluded.rev`,
 			r.KeyID, r.ID, r.Key, r.AcceptDate, r.ReceiveDate, r.Channel, r.Reporter, r.Address, r.Contact,
 			r.Description, r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin, r.Topic, r.Rev, now,
-			nullable(r.DeletedAt), r.SubDistrict)
+			nullable(r.DeletedAt), r.SubDistrict, r.Province)
 		return err
 	},
 	decode: func(payload []byte) (item, error) {
 		var r store.Record
 		err := json.Unmarshal(payload, &r)
 		return item{keyID: r.KeyID, id: r.ID, acceptDate: r.AcceptDate, deletedAt: r.DeletedAt, rev: r.Rev, values: toRow(r),
-			extra: []any{sheets.Text(r.SubDistrict)}}, err
+			extra: []any{sheets.Text(r.SubDistrict), sheets.Text(r.Province)}}, err
 	},
 	current: func(ctx context.Context, db *sql.DB, keyID string) (any, int64, bool, error) {
 		r, err := store.GetRecord(ctx, db, keyID)
