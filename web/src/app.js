@@ -748,6 +748,17 @@ const GUIDE = (app) => `<div class="guide">
     <li>โปรแกรมตรวจหารุ่นใหม่เองทุกครั้งที่เปิด หรือกด <b>ตรวจหาอัปเดต</b> ด้านบน</li>
     <li>อัปเดตแล้วข้อมูลในเครื่องไม่หาย ทุกเครื่องได้รุ่นใหม่เมื่อเปิดโปรแกรมครั้งถัดไป</li></ol></section>` : ''}
 </div>`
+// the connection card's three actions as tabs: pick one, read one line, press its button
+const CTABS = [
+  ['test', 'ทดสอบ', 'ตรวจว่าเปิดชีตที่เชื่อมไว้ได้ และอ่านแท็บข้อมูลครบ', 'ทดสอบการเชื่อมต่อ'],
+  ['reconnect', 'เปลี่ยนชีต', 'ใส่ลิงก์ชีตอื่น หรือรหัสเชื่อมต่อใหม่ ข้อมูลในเครื่องไม่หาย', 'เปลี่ยนชีต / เชื่อมต่อใหม่…'],
+  ['copy', 'ย้ายข้อมูล', 'ส่งทุกรายการในเครื่องนี้ไปชีตใหม่ที่ยังว่าง พร้อมเลขที่เดิม ทำหลังเปลี่ยนชีตแล้ว', 'ย้ายข้อมูลไปชีตใหม่…'],
+]
+function connTabs(act) {
+  const on = S.ctab || 'test'
+  return `<div class="ctabs"><div class="seg" data-seg="ctab" role="tablist" aria-label="การเชื่อมต่อ">${CTABS.map(([k, l]) => `<button role="tab" data-ctab="${k}" aria-pressed="${k === on}" aria-selected="${k === on}">${l}</button>`).join('')}</div>
+    ${CTABS.map(([k, , p, b]) => `<div class="ctpane" data-pane="${k}" role="tabpanel"${k === on ? '' : ' hidden'}><p>${p} <a href="#s-help">ดูขั้นตอน</a></p><button class="btn${k === 'test' ? ' btn-p' : ''}" data-act="${act(k)}">${b}</button></div>`).join('')}</div>`
+}
 // a blank item for the add form; switching register there keeps the date, topic and detail
 function draftFor(rg, keep = {}) {
   return rg === 'record' ? { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', province: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
@@ -1098,8 +1109,7 @@ function connCard() {
     ${st.lastError ? `<span></span><span class="err-t">${esc(st.lastError)}</span>` : ''}
     <span>Google Sheet</span><input class="field" id="set-sheet" value="${esc(s.sheetUrl || '')}" placeholder="https://docs.google.com/spreadsheets/d/…" aria-label="ลิงก์ Google Sheet">
     <span>ดึงข้อมูลจากชีตทุก</span><div><div class="seg" data-seg="pull" role="group" aria-label="ดึงข้อมูลทุก">${[1, 5, 15].map((m) => `<button data-set="pull" data-v="${m}" aria-pressed="${S.pull == m}">${m} นาที</button>`).join('')}</div></div>
-    <span></span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-act="test">ทดสอบการเชื่อมต่อ</button><button class="btn btn-ghost" data-act="reconnect">เปลี่ยนชีต / เชื่อมต่อใหม่…</button><button class="btn btn-ghost" data-act="copy">ย้ายข้อมูลไปชีตใหม่…</button></div>
-    <span></span><p class="hint-t">ทดสอบ: ตรวจว่าเปิดชีตได้ · เปลี่ยนชีต: ใส่ลิงก์หรือรหัสเชื่อมต่อใหม่ · ย้ายข้อมูล: ส่งทุกรายการในเครื่องนี้ไปชีตใหม่ที่ยังว่าง <a href="#s-help">ดูขั้นตอน</a></p></div>
+    <span></span>${connTabs((k) => k)}</div>
     ${c.length ? `<div class="confl"><p><b>${nf(c.length)} รายการขัดแย้งกับชีต</b> · มีคนแก้รายการเดียวกันในชีตก่อน เลือกว่าจะใช้ฉบับไหน</p><ul>${c.map((x) => `<li><span class="id">${esc(x.record?.id || 'ใหม่')}</span><span class="tp">${esc(x.record?.topic || x.record?.description || '')}</span><button class="btn btn-ghost" data-resolve="${x.outboxId}" data-keep="sheet">ใช้ของชีต</button><button class="btn" data-resolve="${x.outboxId}" data-keep="mine">ใช้ของเครื่องนี้</button></li>`).join('')}</ul></div>` : ''}`
 }
 function settingsShell() {
@@ -1249,7 +1259,7 @@ document.addEventListener('pointerdown', (e) => {
 })
 document.addEventListener('click', (e) => {
   if ($('pop').firstChild && !e.target.closest('.pop,#fbtn,.palpop,[data-recolor],.stpop,[data-stc],#rngb')) { if ($('pop').querySelector('.palpop,.stpop')) $('pop').innerHTML = ''; else closeFilter() }
-  const t = e.target.closest('[data-go],[data-set],[data-act],[data-open],[data-sort],[data-jump],[data-draft-st],[data-draft-anon],[data-draft-prov],[data-draft-reg],[data-cell],[data-go-area],[data-all],[data-f],[data-unf],[data-pickf],[data-subq],[data-offtog],[data-pdfm],[data-pdfv],[data-pin],[data-recolor],[data-newcol],[data-setcol],[data-rename],[data-add],[data-chk],[data-chkall],[data-chkcell],[data-stc],[data-stset],[data-offjump],[data-rq],[data-pdfper],[data-remove],[data-resolve]')
+  const t = e.target.closest('[data-go],[data-set],[data-act],[data-open],[data-sort],[data-jump],[data-draft-st],[data-draft-anon],[data-draft-prov],[data-draft-reg],[data-ctab],[data-cell],[data-go-area],[data-all],[data-f],[data-unf],[data-pickf],[data-subq],[data-offtog],[data-pdfm],[data-pdfv],[data-pin],[data-recolor],[data-newcol],[data-setcol],[data-rename],[data-add],[data-chk],[data-chkall],[data-chkcell],[data-stc],[data-stset],[data-offjump],[data-rq],[data-pdfper],[data-remove],[data-resolve]')
   if (!t) return
   if (t.dataset.go) return go(t.dataset.go)
   if (t.dataset.pin) { const r = find(t.dataset.pin), k = r.keyId, old = r.pin || '', v = old ? '' : 'ปักหมุด'; S.flash = k; return commit(`${v ? 'ปักหมุด' : 'เลิกปักหมุด'} ${r.id || r.topic}`, () => put(k, { pin: v }), () => put(k, { pin: old })) }
@@ -1295,6 +1305,7 @@ document.addEventListener('click', (e) => {
   if (t.dataset.sort) { const k = t.dataset.sort; S.desc = S.sort === k ? !S.desc : true; S.sort = k; return renderRows() }
   // a link inside the card (the complaint a letter answers, its reply letters) remembers the card it came from
   if (t.dataset.open) { const from = t.closest('.sheet') && S.open && S.open !== t.dataset.open ? S.open : null; S.trail = from ? [...(S.trail || []), from] : []; S.open = t.dataset.open; S.edit = null; if (S.view === 'ledger') { S.sel = S.list.findIndex((r) => r.keyId === S.open); renderRows() } return renderLayer() }
+  if (t.dataset.ctab) { S.ctab = t.dataset.ctab; const box = t.closest('.ctabs'); box.querySelectorAll('[data-ctab]').forEach((b) => { b.setAttribute('aria-pressed', b === t); b.setAttribute('aria-selected', b === t) }); box.querySelectorAll('.ctpane').forEach((p) => { p.hidden = p.dataset.pane !== S.ctab }); thumbs(); return }
   if (t.dataset.draftReg) { const e = S.edit, rg = t.dataset.draftReg; if (!e || (e.register || 'record') === rg) return; S.edit = draftFor(rg, { topic: e.topic, description: e.description, acceptDate: e.acceptDate }); return renderForm() }
   if (t.dataset.draftProv) { S.edit.other = t.dataset.draftProv === '1'; if (S.edit.other && S.edit.province === OTHER_PROV) S.edit.province = ''; if (S.edit.err) delete S.edit.err.district; return renderForm() }
   if (t.dataset.draftAnon) { S.edit.anon = t.dataset.draftAnon === '1'; return renderForm() }

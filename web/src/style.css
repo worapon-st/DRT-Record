@@ -48,6 +48,12 @@
 .guide b{color:var(--fg);font-weight:600}
 .hint-t{grid-column:2;margin:-4px 0 0;color:var(--t3);font-size:12.5px;line-height:1.6}
 .hint-t a{color:var(--ink-2)}
+/* the connection card's action tabs */
+.ctabs{display:grid;gap:10px;justify-items:start}
+.ctpane{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--muted);width:100%;box-sizing:border-box}
+.ctpane[hidden]{display:none}
+.ctpane p{margin:0;flex:1 1 260px;color:var(--t2);font-size:13px;line-height:1.6}
+.ctpane a{color:var(--ink-2)}
 /* the add form's register switch: full width, one third each */
 .regsw .seg{display:flex;width:100%}
 .regsw .seg button{flex:1}
