@@ -334,65 +334,26 @@ func (s *Syncer) Sync(ctx context.Context) (push PushResult, pull PullResult, er
 	return push, pull, err
 }
 
-// CopyResult reports a CopyToSheet run: items queued per register, the tabs left alone
-// because they already hold data, and the push and pull that followed.
-type CopyResult struct {
-	Queued  map[string]int `json:"queued"`
-	Skipped []string       `json:"skipped"`
-	Push    PushResult     `json:"push"`
-	Pull    PullResult     `json:"pull"`
-}
-
-// CopyToSheet fills a new, empty sheet from this device: for every synced tab with no
-// data rows it queues the newest `limit` items of that register (0 = all) as creates,
-// then pushes and pulls. Tabs that already hold data are skipped, so it never doubles
-// rows. Local items that were not copied drop on the pull (the sheet is the source).
-func (s *Syncer) CopyToSheet(ctx context.Context, limit int) (res CopyResult, err error) {
-	res.Queued = map[string]int{}
-	err = s.guard("sync", func() error {
-		c, st, err := s.open(ctx)
-		if err != nil {
-			return err
-		}
-		ls, err := ensureLayout(ctx, c, st)
-		if err != nil {
-			return err
-		}
-		var ranges []string
-		for _, l := range ls {
-			ranges = append(ranges, rng(l.tab, fmt.Sprintf("B%d:%s", l.first, sheets.ColName(l.reg.dateCol))))
-		}
-		v, err := c.BatchGet(ctx, ranges)
-		if err != nil {
-			return err
-		}
-		for i, l := range ls {
-			if hasData(v[i]) {
-				res.Skipped = append(res.Skipped, l.tab)
-				continue
-			}
-			if res.Queued[l.reg.name], err = store.QueueCopy(ctx, s.DB, l.reg.name, limit); err != nil {
-				return err
-			}
-		}
-		if res.Push, err = s.push(ctx, c, st, ls); err != nil {
-			return err
-		}
-		res.Pull, err = s.pull(ctx, c, st, ls)
-		return err
-	})
-	return res, err
-}
-
-func hasData(rows [][]any) bool {
-	for _, row := range rows {
-		for _, v := range row {
-			if str(v) != "" {
-				return true
-			}
-		}
+// SaveSettings stores settings. When they point at another spreadsheet than before, it
+// waits for any running sync (whose pull would bring the old sheet's rows back) and
+// clears this device's cache of the old sheet (store.SwitchSheet). Clearing the link
+// is not a switch: the cache stays until another sheet is set.
+func (s *Syncer) SaveSettings(ctx context.Context, st store.Settings) (store.Settings, error) {
+	st, err := store.NormalizeSettings(st)
+	if err != nil {
+		return st, err
 	}
-	return false
+	cur, err := store.GetSettings(ctx, s.DB)
+	if err != nil {
+		return st, err
+	}
+	// first connection, same sheet, or the link cleared (not connected): nothing to clear
+	if old, nu := cur.SheetKey(), st.SheetKey(); old == "" || nu == "" || old == nu {
+		return store.PutSettings(ctx, s.DB, st)
+	}
+	s.run.Lock()
+	defer s.run.Unlock()
+	return st, store.SwitchSheet(ctx, s.DB, st)
 }
 
 // Test checks the connection and tab layout without writing anything.
@@ -994,7 +955,11 @@ func (s *Syncer) push(ctx context.Context, c sheets.Client, st store.Settings, l
 // after the last one). Officers also rewrite OfficerHidden, which is flagged row by row.
 func (s *Syncer) pushLists(ctx context.Context, c sheets.Client, st store.Settings) error {
 	edited, err := store.EditedLists(ctx, s.DB)
-	if err != nil || len(edited) == 0 {
+	if err != nil {
+		return err
+	}
+	carry, err := store.CarryLists(ctx, s.DB)
+	if err != nil || len(edited) == 0 && carry == nil {
 		return err
 	}
 	v, err := c.BatchGet(ctx, []string{rng(st.DatabaseTab, "A1:Z")})
@@ -1042,8 +1007,28 @@ func (s *Syncer) pushLists(ctx context.Context, c sheets.Client, st store.Settin
 		}
 		data = append(data, sheets.Range{A1: rng(st.DatabaseTab, fmt.Sprintf("%s2:%s%d", sheets.ColName(col), sheets.ColName(col), n+1)), Values: cells})
 	}
-	for _, kind := range store.EditableLists {
-		list, ok := edited[kind]
+	// A newly connected sheet gets this device's lists in the columns it has nothing in;
+	// lists it already holds are its own and win on the pull that follows.
+	empty := func(name string) bool {
+		col := find(name)
+		for r := 1; col >= 0 && r < len(rows); r++ {
+			if str(cell(rows[r], col)) != "" {
+				return false
+			}
+		}
+		return true
+	}
+	lists := map[string][]store.Lookup{}
+	for kind, list := range carry {
+		if len(list) > 0 && empty(kind) {
+			lists[kind] = list
+		}
+	}
+	for kind, list := range edited {
+		lists[kind] = list
+	}
+	for _, kind := range store.CarryKinds {
+		list, ok := lists[kind]
 		if !ok {
 			continue
 		}
@@ -1074,6 +1059,9 @@ func (s *Syncer) pushLists(ctx context.Context, c sheets.Client, st store.Settin
 		if err := store.ListPushed(ctx, s.DB, kind); err != nil {
 			return err
 		}
+	}
+	if carry != nil {
+		return store.ListsCarried(ctx, s.DB)
 	}
 	return nil
 }

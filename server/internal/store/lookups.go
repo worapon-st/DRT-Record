@@ -78,20 +78,10 @@ func EditedLists(ctx context.Context, db *sql.DB) (map[string][]Lookup, error) {
 		if v != "1" {
 			continue
 		}
-		vals := []Lookup{}
-		rows, err := db.QueryContext(ctx, "SELECT value, hidden FROM lookups WHERE kind = ? ORDER BY rowid", kind)
+		vals, err := localList(ctx, db, kind)
 		if err != nil {
 			return nil, err
 		}
-		for rows.Next() {
-			l := Lookup{Kind: kind}
-			if err := rows.Scan(&l.Value, &l.Hidden); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			vals = append(vals, l)
-		}
-		rows.Close()
 		out[kind] = vals
 	}
 	return out, nil

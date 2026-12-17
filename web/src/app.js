@@ -732,11 +732,11 @@ const GUIDE = (app) => `<div class="guide">
     <li>ทุกการบันทึกส่งเข้าชีตเองภายในไม่กี่วินาที และดึงของเครื่องอื่นมาเองตามรอบที่ตั้งไว้</li>
     <li>ปุ่มสถานะซิงก์มุมขวาบนกดเพื่อซิงก์ทันที ถ้าขึ้น “รอส่ง” แปลว่ายังส่งไม่ได้ (เช่น เน็ตหลุด) โปรแกรมจะลองใหม่เอง</li>
     <li>ถ้ามีคนแก้เรื่องเดียวกันพร้อมกัน จะขึ้น “ขัดแย้งกับชีต” ในหน้านี้ ให้เลือกว่าจะใช้ฉบับไหน ไม่มีการเขียนทับเงียบ ๆ</li></ol></section>
-  <section><h3>5. ย้ายข้อมูลไปชีตใหม่ (เช่น ขึ้นปีใหม่ หรือชีตเดิมเต็ม)</h3><ol>
-    <li>ทำจาก <b>เครื่องเดียว</b> ที่ซิงก์ล่าสุดแล้ว (ไม่มีรายการรอส่ง)</li>
-    <li>ทำสำเนาชีตแม่แบบใหม่ แท็บข้อมูลต้องยังว่าง</li>
-    <li>กด <b>เปลี่ยนชีต / เชื่อมต่อใหม่…</b> แล้วใส่ลิงก์ชีตใหม่</li>
-    <li>กด <b>ย้ายข้อมูลไปชีตใหม่…</b> ทุกรายการในเครื่องนี้จะถูกส่งไปพร้อมเลขที่เดิม แท็บที่มีข้อมูลอยู่แล้วจะข้ามไป</li>
+  <section><h3>5. เปลี่ยนไปใช้ชีตใหม่ (เช่น ขึ้นปีใหม่ หรือชีตเดิมเต็ม)</h3><ol>
+    <li>ใน Google Sheet เลือก <b>ไฟล์ → ทำสำเนา</b> ชีตเดิม แล้วลบแถวข้อมูลที่ไม่ต้องการออก (เก็บหัวตารางและแท็บ database ไว้)</li>
+    <li>กด <b>เปลี่ยนชีต / เชื่อมต่อใหม่…</b> แล้วใส่ลิงก์ชีตใหม่ รายการที่ยังรอส่งจะถูกส่งเข้าชีตเดิมก่อน</li>
+    <li>โปรแกรมล้างข้อมูลชีตเดิมออกจากเครื่อง แล้วโหลดจากชีตใหม่ ชีตใหม่ยังไม่มีเรื่องก็ใช้ได้ เลขที่จะเริ่มนับใหม่</li>
+    <li>รายการประเภท ช่องทาง อำเภอ สถานะ และเจ้าหน้าที่ ถูกส่งเข้าชีตใหม่ให้เอง ถ้าแท็บ database ของชีตใหม่ยังไม่มี</li>
     <li>เครื่องอื่นในหน่วยงานเปลี่ยนลิงก์เป็นชีตใหม่ด้วย ชีตเดิมยังอยู่ครบ ใช้เป็นสำรองได้</li></ol></section>
   <section><h3>6. รายการประเภท ช่องทาง และเจ้าหน้าที่</h3><ol>
     <li>เพิ่มด้วยช่องด้านล่างของแต่ละรายการ กดชื่อเพื่อเปลี่ยนชื่อ เรื่องเดิมที่ใช้ชื่อนั้นจะเปลี่ยนตาม</li>
@@ -749,11 +749,10 @@ const GUIDE = (app) => `<div class="guide">
     <li>โปรแกรมตรวจหารุ่นใหม่เองทุกครั้งที่เปิด หรือกด <b>ตรวจหาอัปเดต</b> ด้านบน</li>
     <li>อัปเดตแล้วข้อมูลในเครื่องไม่หาย ทุกเครื่องได้รุ่นใหม่เมื่อเปิดโปรแกรมครั้งถัดไป</li></ol></section>` : ''}
 </div>`
-// the connection card's three actions as tabs: pick one, read one line, press its button
+// the connection card's actions as tabs: pick one, read one line, press its button
 const CTABS = [
   ['test', 'ทดสอบ', 'ตรวจว่าเปิดชีตที่เชื่อมไว้ได้ และอ่านแท็บข้อมูลครบ', 'ทดสอบการเชื่อมต่อ'],
-  ['reconnect', 'เปลี่ยนชีต', 'ใส่ลิงก์ชีตอื่น หรือรหัสเชื่อมต่อใหม่ ข้อมูลในเครื่องไม่หาย', 'เปลี่ยนชีต / เชื่อมต่อใหม่…'],
-  ['copy', 'ย้ายข้อมูล', 'ส่งทุกรายการในเครื่องนี้ไปชีตใหม่ที่ยังว่าง พร้อมเลขที่เดิม ทำหลังเปลี่ยนชีตแล้ว', 'ย้ายข้อมูลไปชีตใหม่…'],
+  ['reconnect', 'เปลี่ยนชีต', 'ใส่ลิงก์ชีตอื่น หรือรหัสเชื่อมต่อใหม่ ชีตใหม่จะได้รายการตัวเลือกจากเครื่องนี้ไปด้วย', 'เปลี่ยนชีต / เชื่อมต่อใหม่…'],
 ]
 function connTabs(act) {
   const on = S.ctab || 'test'
@@ -1399,13 +1398,6 @@ document.addEventListener('click', (e) => {
   if (a === 'test') { let title = ''
     return busy('กำลังทดสอบการเชื่อมต่อ', [['เปิดชีตและตรวจแท็บ', async () => { title = (await send('POST', '/sync/test')).title; return 'สำเร็จ' }]], 'เชื่อมต่อได้', () => `“${esc(title)}” พร้อมใช้งาน`) }
   if (a === 'reconnect') return openSetup(1)
-  if (a === 'copy') { $('modal').innerHTML = `<div class="scrim" data-act="copycancel" style="z-index:40"></div><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="cp-t">
-      <h2 id="cp-t">ย้ายข้อมูลไปชีตใหม่?</h2><ol class="steps"><li>ต้องเชื่อมต่อกับ<b>ชีตใหม่</b>แล้ว (กด “เปลี่ยนชีต / เชื่อมต่อใหม่…” ก่อน) · ตอนนี้เชื่อมกับ: <b>${esc(SET?.sheetUrl || 'เว็บแอป Apps Script')}</b></li><li>ทุกรายการในเครื่องนี้จะถูกส่งไปยังแท็บที่ยังว่างของชีตนั้น พร้อมเลขที่เดิม</li><li>แท็บที่มีข้อมูลอยู่แล้วจะข้ามไป ชีตเดิมไม่ถูกแตะ</li></ol>
-      <div class="acts"><button class="btn btn-ghost" data-act="copycancel">ยกเลิก</button><button class="btn btn-p" data-act="copygo">ย้ายข้อมูล</button></div></div>`; return }
-  if (a === 'copycancel') return closeModal()
-  if (a === 'copygo') { closeModal(); let r = null
-    return busy('กำลังย้ายข้อมูล', [['ส่งรายการไปชีตใหม่', async () => { r = await send('POST', '/sync/copy', { limit: 0 }); return `${nf(r.push.pushed)} รายการ` }], ['ดึงข้อมูลกลับมา', async () => { await loadAll(); return `${nf(REC.length)} เรื่อง` }]],
-      'ย้ายเสร็จแล้ว', () => (r?.skipped?.length ? `ข้ามแท็บที่มีข้อมูลแล้ว: ${esc(r.skipped.join(', '))}` : 'ข้อมูลอยู่ในชีตใหม่แล้ว')).then(() => { pollStatus(); afterLoad() }) }
   if (a === 'reload') return location.reload()
   if (a === 'update') return checkUpdate(true)
   if (a === 'updlater') { S.upd = null; return closeModal() }
@@ -1520,6 +1512,31 @@ function flyLogo(logo, done) {
   setTimeout(() => { brand.style.opacity = ''; done() }, 620)
 }
 /* ================= first run: welcome → connect the sheet → first pull ================= */
+const TOKEN_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+// the spreadsheet a link points at ("" for none), as the server's Settings.SheetKey reads it
+const sheetKey = (u) => (u || '').match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/)?.[1] || (/^[A-Za-z0-9_-]{20,}$/.test((u || '').trim()) ? u.trim() : '')
+// copies the token, then the copy button says so for a moment
+function suCopy(code, msg) {
+  const ok = () => {
+    const b = document.querySelector('[data-su=copytoken]'); toast(msg); if (!b) return
+    b.classList.remove('copied'); void b.offsetWidth; b.classList.add('copied'); b.firstElementChild.textContent = 'คัดลอกแล้ว'
+    clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove('copied'); b.firstElementChild.textContent = 'คัดลอก' }, 1800)
+  }
+  const old = () => { try { document.execCommand('copy') ? ok() : toast('คัดลอกไม่ได้ · เลือกข้อความในช่องแล้วกด Ctrl+C') } catch { toast('คัดลอกไม่ได้ · เลือกข้อความในช่องแล้วกด Ctrl+C') } }
+  return navigator.clipboard?.writeText(code).then(ok, old) ?? old()
+}
+// a new token settles into place letter by letter, left to right
+function scramble(inp, code) {
+  inp.classList.remove('flash'); void inp.offsetWidth; inp.classList.add('flash')
+  if (calm()) return
+  const t0 = performance.now(), dur = 520
+  const f = (now) => {
+    const p = Math.min(1, (now - t0) / dur), k = Math.floor(p * code.length)
+    inp.value = code.slice(0, k) + Array.from(code.slice(k), () => TOKEN_ABC[(Math.random() * TOKEN_ABC.length) | 0]).join('')
+    if (p < 1) requestAnimationFrame(f); else { inp.value = code; inp.select() }
+  }
+  requestAnimationFrame(f)
+}
 const SU = { step: 0, mode: 'script', busy: false }
 function setupHTML() {
   const dots = `<div class="su-dots" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${i === SU.step ? 'on' : i < SU.step ? 'done' : ''}"></i>`).join('')}</div>`
@@ -1531,20 +1548,23 @@ function setupHTML() {
      <div class="form su-form">
        <label>ลิงก์ Google Sheet<input class="field" id="su-sheet" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(SU.sheet || '')}"></label>
        ${SU.mode === 'script' ? `<label>ลิงก์ Web app<input class="field" id="su-url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(SU.url || '')}"></label>
-       <label>รหัสผ่าน (token)<span class="su-tok"><input class="field" id="su-token" type="password" autocomplete="off" value="" placeholder="${STATUS?.hasToken && SET?.connection === 'script' ? 'ตั้งไว้แล้ว · เว้นว่างเพื่อใช้รหัสเดิม' : ''}"><button type="button" class="btn" data-su="gentoken" title="สุ่มรหัสใหม่และคัดลอก">สร้างรหัส</button></span><span class="su-tokhint">ตั้งชีตใหม่: กด “สร้างรหัส” แล้ววางเป็น DRT_TOKEN ใน Apps Script · เครื่องถัดไป: วางรหัสเดิม อย่าสร้างใหม่</span></label>`
+       <label>รหัสผ่าน (token)<span class="su-tok"><input class="field" id="su-token" type="password" autocomplete="off" value="" placeholder="${STATUS?.hasToken && SET?.connection === 'script' ? 'ตั้งไว้แล้ว · เว้นว่างเพื่อใช้รหัสเดิม' : ''}"><button type="button" class="btn su-copy" data-su="copytoken" title="คัดลอกรหัสในช่องนี้"><span>คัดลอก</span></button><button type="button" class="btn" data-su="gentoken" title="สุ่มรหัสใหม่และคัดลอก">สร้างรหัส</button></span><span class="su-tokhint">ตั้งชีตใหม่: กด “สร้างรหัส” แล้ววางเป็น DRT_TOKEN ใน Apps Script · เครื่องถัดไป: วางรหัสเดิม อย่าสร้างใหม่</span></label>`
          : `<label>ไฟล์กุญแจบัญชีบริการ<button type="button" class="btn su-file" data-su="file">${SU.file ? esc(SU.file) : 'เลือกไฟล์ .json'}</button></label>`}
        <ul class="su-checks" id="su-checks"></ul>
      </div>
      <div class="su-acts"><button class="btn btn-ghost" data-su="back">ย้อนกลับ</button><button class="btn btn-p" data-su="connect" ${SU.busy ? 'disabled' : ''}>ทดสอบและเชื่อมต่อ</button></div>`,
-    `<h1>ดึงข้อมูลครั้งแรก</h1><p id="su-msg">กำลังโหลดข้อมูลจากชีตลงเครื่อง</p>
+    `<h1>${SU.switched ? 'ย้ายไปชีตใหม่' : 'ดึงข้อมูลครั้งแรก'}</h1><p id="su-msg">${SU.switched ? 'ล้างข้อมูลชีตเดิมในเครื่องแล้ว กำลังโหลดจากชีตใหม่' : 'กำลังโหลดข้อมูลจากชีตลงเครื่อง'}</p>
+     ${SU.switched ? `<div class="su-move" id="su-move"><span class="su-sh">ชีตเดิม</span><i class="su-wire"></i><span class="su-sh new">${esc(SU.title || 'ชีตใหม่')}</span></div>` : ''}
      <div class="su-big-n num"><span id="su-n">0</span><small>เรื่อง</small></div>
-     <div class="su-bar"><i id="su-bar"></i></div>
-     <ul class="su-regs" id="su-regs">${[['record', 'เรื่องร้องเรียน'], ['report', 'หนังสือรายงานผล'], ['extra-doc', 'หนังสือเข้าอื่น']].map(([k, l]) => `<li data-r="${k}"><span>${l}</span><b class="num">—</b></li>`).join('')}</ul>
+     <div class="su-bar wait" id="su-barw"><i id="su-bar"></i></div>
+     <ul class="su-regs" id="su-regs">${[['record', 'เรื่องร้องเรียน'], ['report', 'หนังสือรายงานผล'], ['extra-doc', 'หนังสือเข้าอื่น'], ...(SU.switched ? [['lists', 'รายการตัวเลือก (database)']] : [])].map(([k, l]) => `<li data-r="${k}"><span>${l}</span><b class="num">—</b></li>`).join('')}</ul>
      <div class="su-acts"><button class="btn btn-p su-big" data-su="enter" disabled>เข้าสู่ระบบ</button></div>`,
   ]
   return `<div class="su-card"><img class="su-logo" src="${ORG.logo}" alt="${esc(ORG.alt)}">${dots}<div class="su-step" style="--dir:${SU.dir || 1}">${steps[SU.step]}</div>
     ${SU.step < 2 ? '<button class="su-skip" data-su="skip">ตั้งค่าภายหลัง</button>' : ''}</div>`
 }
+// redraws the screen under the setup card with the new data (none is drawn yet at start-up)
+function behind() { try { afterLoad() } catch {} }
 function drawSetup() { $('setup').innerHTML = setupHTML(); thumbs(); if (SU.step === 1) setTimeout(() => $('su-sheet')?.focus(), 300) }
 function showSetup() { openSetup(0) }
 // opens the setup at a step; from Settings ("เชื่อมต่อใหม่") it starts at the connection, filled in from what is saved
@@ -1561,37 +1581,58 @@ async function suConnect() {
   SU.sheet = $('su-sheet').value.trim(); SU.url = $('su-url')?.value.trim(); const token = $('su-token')?.value.trim(); SU.busy = true
   const btn = document.querySelector('[data-su=connect]'); btn.disabled = true
   const ul = $('su-checks'); ul.innerHTML = ''
+  const oldKey = sheetKey(SET?.sheetUrl) || (SET?.connection === 'script' ? (SET?.scriptUrl || '') : '')
+  SU.switched = !!oldKey && oldKey !== (sheetKey(SU.sheet) || (SU.mode === 'script' ? SU.url : ''))
   const check = async (l, fn) => {
     const li = document.createElement('li'); li.innerHTML = `<span class="sp"></span>${l}<b></b>`; ul.append(li)
     try { const ok = await fn(); li.classList.add('ok'); li.querySelector('b').textContent = ok }
     catch (e) { li.classList.add('bad'); li.querySelector('b').textContent = 'ไม่สำเร็จ'; const m = document.createElement('li'); m.className = 'msg'; m.textContent = errMsg(e); ul.append(m); throw e }
   }
   try {
-    await check('บันทึกการเชื่อมต่อ', async () => {
+    if (SU.switched) await check('ส่งรายการที่รอส่งเข้าชีตเดิม', async () => {
+      // the server clears this device's copy of the old sheet, so nothing may still be waiting for it
+      let st = await api('/sync/status')
+      if (st.conflicts?.length) throw new Error(`มี ${nf(st.conflicts.length)} รายการขัดแย้งกับชีตเดิม เลือกฉบับที่หน้าตั้งค่าก่อน แล้วค่อยเปลี่ยนชีต`)
+      for (let i = 0; st.pending > 0 && i < 8; i++) {
+        try { await send('POST', '/sync/push') } catch (e) { if (e?.code !== 'sync_running') throw e; await new Promise((r) => setTimeout(r, 1500)) }
+        st = await api('/sync/status')
+      }
+      if (st.pending > 0) throw new Error(`ยังส่ง ${nf(st.pending)} รายการเข้าชีตเดิมไม่ได้ ตรวจการเชื่อมต่อแล้วลองใหม่`)
+      return 'ครบแล้ว'
+    })
+    const was = REC.length + DOCS.report.length + DOCS['extra-doc'].length
+    await check(SU.switched ? 'บันทึกชีตใหม่ และล้างข้อมูลชีตเดิมในเครื่อง' : 'บันทึกการเชื่อมต่อ', async () => {
       if (SU.mode === 'script') { await saveSet({ connection: 'script', scriptUrl: SU.url, sheetUrl: SU.sheet }); if (token) await send('PUT', '/settings/script-token', { token }) }
       else { if (SU.fileText) await api('/settings/key', { method: 'PUT', body: SU.fileText }); await saveSet({ connection: 'service', sheetUrl: SU.sheet }) }
+      if (SU.switched) { await loadAll(); behind(); return `ล้าง ${nf(was)} รายการ` }
       return 'เสร็จ'
     })
     let title = ''
     await check('เปิดชีตและตรวจแท็บ', async () => { title = (await send('POST', '/sync/test')).title; return 'สำเร็จ' })
+    SU.title = title
     const li = document.createElement('li'); li.className = 'ok'; li.innerHTML = `<span class="sp"></span>${esc(title)}<b>พบชีต</b>`; ul.append(li)
   } catch { SU.busy = false; btn.disabled = false; return }
   await wait(500); SU.busy = false; SU.step = 2; SU.dir = 1; drawSetup(); suPull()
 }
 async function suPull() {
   const go = () => document.querySelector('[data-su=enter]')
-  try { await send('POST', '/sync/push'); await loadAll(); await pollStatus() }
-  catch (e) { $('su-msg').textContent = errMsg(e); go().disabled = false; return }
-  const per = { record: REC.length, report: DOCS.report.length, 'extra-doc': DOCS['extra-doc'].length }
-  const total = Math.max(1, per.record + per.report + per['extra-doc']), n = $('su-n'), bar = $('su-bar'), lis = [...document.querySelectorAll('#su-regs li')]
+  try { await send('POST', '/sync/push'); await loadAll(); behind(); await pollStatus() }
+  catch (e) { $('su-msg').textContent = errMsg(e); $('su-barw')?.classList.replace('wait', 'bad'); go().disabled = false; return }
+  $('su-barw').classList.remove('wait'); $('su-move')?.classList.add('done')
+  const per = { record: REC.length, report: DOCS.report.length, 'extra-doc': DOCS['extra-doc'].length, lists: LOOK.filter((l) => l.kind !== 'SubDistrict').length }
+  const sum = per.record + per.report + per['extra-doc'], total = Math.max(1, sum), n = $('su-n'), bar = $('su-bar'), lis = [...document.querySelectorAll('#su-regs li')]
   lis.forEach((li) => (li.dataset.n = per[li.dataset.r]))
-  let done = 0
+  let items = 0, frac = 0 // items counted so far; how much of the bar is filled
   for (const li of lis) {
-    li.classList.add('run'); const k = +li.dataset.n, b = li.querySelector('b'), t0 = performance.now(), dur = calm() ? 0 : 500 + (k / total) * 900
-    await new Promise((res) => { const f = (now) => { const p = dur ? Math.min(1, (now - t0) / dur) : 1, v = Math.round(k * (1 - Math.pow(1 - p, 3))); b.textContent = nf(v); n.textContent = nf(done + v); bar.style.width = ((done + v) / total) * 100 + '%'; p < 1 ? requestAnimationFrame(f) : res() }; requestAnimationFrame(f) })
-    done += k; li.classList.replace('run', 'ok')
+    // the lists row counts on its own; an empty sheet still fills the bar, a third per register
+    const k = +li.dataset.n, lists = li.dataset.r === 'lists', share = lists ? 0 : sum ? k / total : 1 / 3, from = frac
+    li.classList.add('run'); const b = li.querySelector('b'), t0 = performance.now(), dur = calm() ? 0 : 450 + (sum && !lists ? (k / total) * 900 : 150)
+    await new Promise((res) => { const f = (now) => { const p = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - p, 3), v = Math.round(k * e); b.textContent = nf(v); if (!lists) n.textContent = nf(items + v); bar.style.width = (from + share * e) * 100 + '%'; p < 1 ? requestAnimationFrame(f) : res() }; requestAnimationFrame(f) })
+    if (!lists) items += k
+    frac += share; li.classList.replace('run', 'ok')
   }
-  $('su-msg').textContent = `พร้อมใช้งาน ข้อมูลจะซิงก์เองทุก ${S.pull} นาที`
+  bar.style.width = '100%'
+  $('su-msg').textContent = SU.switched && !sum ? 'ชีตใหม่ยังไม่มีเรื่อง เริ่มรับเรื่องได้เลย เลขที่จะเริ่มนับใหม่' : `พร้อมใช้งาน ข้อมูลจะซิงก์เองทุก ${S.pull} นาที`
   go().disabled = false; go().focus()
 }
 function closeSetup() {
@@ -1607,11 +1648,16 @@ document.addEventListener('click', (e) => {
   if (a === 'next') { SU.step = 1; SU.dir = 1; return drawSetup() }
   if (a === 'gentoken') {
     // 32 random letters and digits from the system's secure random source
-    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint32Array(32))
-    const code = Array.from(r, (n) => abc[n % abc.length]).join(''), inp = $('su-token')
+    const r = crypto.getRandomValues(new Uint32Array(32)), code = Array.from(r, (n) => TOKEN_ABC[n % TOKEN_ABC.length]).join(''), inp = $('su-token')
     inp.value = code; inp.type = 'text'; inp.classList.remove('bad'); inp.select()
-    const done = () => toast('คัดลอกรหัสแล้ว · วางเป็นค่า DRT_TOKEN ใน Script properties ของชีต')
-    return navigator.clipboard?.writeText(code).then(done, () => { document.execCommand('copy'); done() }) ?? (document.execCommand('copy'), done())
+    suCopy(code, 'คัดลอกรหัสใหม่แล้ว · วางเป็นค่า DRT_TOKEN ใน Script properties ของชีต') // copy while the click still counts
+    return scramble(inp, code)
+  }
+  if (a === 'copytoken') {
+    const inp = $('su-token'), code = inp.value.trim()
+    if (!code) { inp.classList.remove('bad'); void inp.offsetWidth; inp.classList.add('bad'); inp.focus(); return toast(STATUS?.hasToken ? 'รหัสที่ตั้งไว้แล้วเก็บแบบเข้ารหัส คัดลอกไม่ได้ · ใช้รหัสจากเครื่องแรก' : 'ยังไม่มีรหัสในช่อง · กด “สร้างรหัส” หรือวางรหัสเดิม') }
+    inp.type = 'text'; inp.select()
+    return suCopy(code, 'คัดลอกรหัสแล้ว · วางในเครื่องถัดไป หรือเป็นค่า DRT_TOKEN ใน Apps Script')
   }
   if (a === 'back') { SU.step = 0; SU.dir = -1; return drawSetup() }
   if (a === 'file') { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'

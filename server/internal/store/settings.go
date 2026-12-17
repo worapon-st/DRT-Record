@@ -113,6 +113,35 @@ func GetSettings(ctx context.Context, db *sql.DB) (Settings, error) {
 }
 
 func PutSettings(ctx context.Context, db *sql.DB, s Settings) (Settings, error) {
+	s, err := NormalizeSettings(s)
+	if err != nil {
+		return s, err
+	}
+	return s, saveSettings(ctx, db, s)
+}
+
+// SheetKey names the spreadsheet these settings sync with: its id, else the web-app
+// address ("" when not connected). Two settings with different keys are different sheets.
+func (s Settings) SheetKey() string {
+	if id, err := s.SheetID(); err == nil {
+		return id
+	}
+	return strings.TrimSpace(s.ScriptURL)
+}
+
+func saveSettings(ctx context.Context, db interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+}, s Settings) error {
+	b, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	_, err = db.ExecContext(ctx, "INSERT INTO settings (k, v) VALUES ('app', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", string(b))
+	return err
+}
+
+// NormalizeSettings trims and checks settings and fills in the defaults.
+func NormalizeSettings(s Settings) (Settings, error) {
 	s.SheetURL = strings.TrimSpace(s.SheetURL)
 	s.ScriptURL = strings.TrimSpace(s.ScriptURL)
 	for _, f := range []*string{&s.RecordTab, &s.ReportTab, &s.ExtraDocTab, &s.LogTab, &s.DatabaseTab} {
@@ -155,11 +184,7 @@ func PutSettings(ctx context.Context, db *sql.DB, s Settings) (Settings, error) 
 	if s.InactiveOfficers == nil {
 		s.InactiveOfficers = []string{}
 	}
-	b, err := json.Marshal(s)
-	if err != nil {
-		return s, err
-	}
-	return s, setKV(ctx, db, "settings", "app", string(b))
+	return s, nil
 }
 
 // DeviceID identifies this install in the sheet lock and log; created on first use.

@@ -24,25 +24,6 @@ func RegisterSync(r gin.IRouter, s *syncer.Syncer) {
 	r.POST("/sync/pull", h.pull)
 	r.POST("/sync/push", h.push)
 	r.POST("/sync/conflicts/:id/resolve", h.resolve)
-	r.POST("/sync/copy", h.copy)
-}
-
-// POST /sync/copy {limit} — fill an empty sheet with this device's newest `limit` items
-// per register (0 = all).
-func (h syncHandler) copy(c *gin.Context) {
-	var req struct {
-		Limit int `json:"limit"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil || req.Limit < 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "limit must be 0 or more"})
-		return
-	}
-	res, err := h.s.CopyToSheet(c, req.Limit)
-	if err != nil {
-		syncFail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, res)
 }
 
 type syncHandler struct{ s *syncer.Syncer }
@@ -92,7 +73,11 @@ func (h syncHandler) putSettings(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	st, err := store.PutSettings(c, h.s.DB, st)
+	st, err := h.s.SaveSettings(c, st)
+	if errors.Is(err, store.ErrPending) {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "pending_items"})
+		return
+	}
 	if err != nil {
 		fail(c, err)
 		return

@@ -31,15 +31,18 @@ const CODE_MSG: Record<string, string> = {
   sheet_locked: 'มีเครื่องอื่นกำลังส่งข้อมูลอยู่ ลองใหม่ในอีกสักครู่',
   key_column: 'คอลัมน์ KeyID (A) ในชีตไม่ถูกเติมโดยสูตร — มีค่าพิมพ์ไว้ในคอลัมน์ A ใต้หัวตารางจนสูตรขึ้น #REF! ลบค่านั้นออกแล้วซิงก์ใหม่ (หยุดซิงก์ไว้ก่อนเพื่อไม่ให้ข้อมูลในเครื่องหาย)',
   sync_running:'กำลังซิงก์อยู่แล้ว รอให้เสร็จก่อน',
+  pending_items: 'ยังมีรายการที่ยังไม่ได้ส่งเข้าชีตเดิม — ซิงก์ให้ครบ (หรือเลือกฉบับของรายการที่ขัดแย้ง) ก่อนเปลี่ยนชีต',
   no_access: 'เข้าชีตไม่ได้ — ตรวจที่อยู่และรหัสเชื่อมต่อ (เว็บแอปต้องเปิดให้ “Anyone”) หรือแชร์ชีตให้อีเมลบัญชีบริการเป็นผู้แก้ไข',
 }
 
 /** Error carrying the HTTP status and the server's `{error}` message. */
 export class ApiError extends Error {
   status: number
-  constructor(status: number, message: string) {
+  code: string // the server's sync error code, '' when none
+  constructor(status: number, message: string, code = '') {
     super(message)
     this.status = status
+    this.code = code
   }
 }
 
@@ -54,14 +57,16 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   })
   if (!res.ok) {
     let msg = `${res.status} ${res.statusText}`
+    let code = ''
     try {
       const body = await res.json()
+      code = typeof body?.code === 'string' ? body.code : ''
       msg = CODE_MSG[body?.code] ?? body?.error ?? msg
       if (body?.code === 'key_column') msg += ` [${body.error}]` // names the tab and row
     } catch {
       /* not JSON */
     }
-    throw new ApiError(res.status, msg)
+    throw new ApiError(res.status, msg, code)
   }
   return res.json() as Promise<T>
 }
