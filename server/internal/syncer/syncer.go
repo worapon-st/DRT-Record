@@ -425,15 +425,9 @@ func (s *Syncer) pull(ctx context.Context, c sheets.Client, st store.Settings, l
 			func(k string) { local = append(local, k) }); err != nil {
 			return res, err
 		}
-		// An empty read with rows still cached is far more likely a wrong tab or a
-		// half-cleared sheet than a real "delete everything"; refuse rather than wipe the cache.
-		if len(rows) == 0 {
-			for _, k := range local {
-				if !pending[k] {
-					return res, fmt.Errorf("tab %q returned no rows; not clearing the %d cached here", l.tab, len(local))
-				}
-			}
-		}
+		// A tab with its header but no rows is taken as it is: the cache drops what it held
+		// from it (a wrong tab has no KeyID/ID header and already stopped in findLayouts;
+		// rows still waiting to be pushed stay below).
 		seen := map[string]bool{}
 		for _, row := range rows {
 			key, val, unparsed := l.reg.parse(row)

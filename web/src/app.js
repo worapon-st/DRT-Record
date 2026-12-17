@@ -1398,6 +1398,8 @@ document.addEventListener('click', (e) => {
   if (a === 'test') { let title = ''
     return busy('กำลังทดสอบการเชื่อมต่อ', [['เปิดชีตและตรวจแท็บ', async () => { title = (await send('POST', '/sync/test')).title; return 'สำเร็จ' }]], 'เชื่อมต่อได้', () => `“${esc(title)}” พร้อมใช้งาน`) }
   if (a === 'reconnect') return openSetup(1)
+  if (a === 'sheetno') { if (S.sheetAsk) S.sheetAsk.el.value = SET?.sheetUrl || ''; S.sheetAsk = null; return closeModal() }
+  if (a === 'sheetyes') { const q = S.sheetAsk; S.sheetAsk = null; closeModal(); return q?.save() }
   if (a === 'reload') return location.reload()
   if (a === 'update') return checkUpdate(true)
   if (a === 'updlater') { S.upd = null; return closeModal() }
@@ -1413,7 +1415,16 @@ document.addEventListener('change', (e) => {
     S.pick.clear()
     return commit(`${k === 'state' ? 'เปลี่ยนสถานะ' : 'มอบให้ ' + v} ${nf(n)} ${S.reg === 'record' ? 'เรื่อง' : 'ฉบับ'}${k === 'state' ? ' → ' + v : ''}`,
       async () => { for (const x of keys) await put(x, { [k]: v }) }, async () => { for (const [x, o] of before) await put(x, { [k]: o }) }) }
-  if (t.id === 'set-sheet') return saveSet({ sheetUrl: t.value.trim() }).then(() => toast('บันทึกลิงก์ชีตแล้ว'), (e) => toast(errMsg(e)))
+  if (t.id === 'set-sheet') {
+    const v = t.value.trim(), save = () => saveSet({ sheetUrl: v }).then(async () => { if (await loadAll()) afterLoad(); toast('บันทึกลิงก์ชีตแล้ว') }, (e) => toast(errMsg(e)))
+    const old = sheetKey(SET?.sheetUrl), nu = sheetKey(v)
+    if (!old || !nu || old === nu || !cachedCount()) return save()
+    S.sheetAsk = { save, el: t }
+    $('modal').innerHTML = `<div class="scrim" data-act="sheetno" style="z-index:40"></div><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="sa-t" aria-describedby="sa-d">
+      <h2 id="sa-t">เปลี่ยนชีตและล้างข้อมูลในเครื่อง?</h2><p id="sa-d">ลิงก์ใหม่ชี้ไปที่ชีตอื่น ข้อมูลที่เก็บไว้ในเครื่องนี้ <b class="num">${nf(cachedCount())}</b> รายการจะถูกล้าง แล้วโหลดจากชีตใหม่แทน ข้อมูลในชีตเดิมไม่หาย</p>
+      <div class="acts"><button class="btn btn-ghost" data-act="sheetno">ยกเลิก</button><button class="btn btn-danger solid" data-act="sheetyes">ล้างและเปลี่ยนชีต</button></div></div>`
+    return setTimeout(() => document.querySelector('[data-act=sheetyes]')?.focus(), 50)
+  }
   if (t.dataset.pdfp) { t.checked ? S.pdf.sel.add(t.dataset.pdfp) : S.pdf.sel.delete(t.dataset.pdfp); pdfPrune(); return renderPdf() }
   if (t.dataset.draft && S.edit) {
     S.edit[t.dataset.draft] = t.value
@@ -1572,20 +1583,33 @@ function openSetup(step) {
   SU.step = step; SU.dir = 1; SU.mode = SET?.connection || 'script'; SU.sheet = SU.sheet || SET?.sheetUrl || ''; SU.url = SU.url || SET?.scriptUrl || ''
   const el = $('setup'); el.hidden = false; drawSetup(); document.querySelector('.brand img').style.opacity = 0
 }
-async function suConnect() {
+const cachedCount = () => REC.length + DOCS.report.length + DOCS['extra-doc'].length
+// asks before a reconnect clears what this computer holds (the sheet keeps everything)
+function suWarn() {
+  const acts = document.querySelector('.su-step > .su-acts'); acts.hidden = true; $('su-warn')?.remove()
+  acts.insertAdjacentHTML('beforebegin', `<div class="su-warn" id="su-warn" role="alertdialog" aria-labelledby="su-warn-t" aria-describedby="su-warn-d">
+    <b id="su-warn-t">ล้างข้อมูลในเครื่องแล้วโหลดใหม่?</b>
+    <p id="su-warn-d">การเชื่อมต่อ${SU.switched ? 'ชีตใหม่' : 'ใหม่'}จะล้างข้อมูลที่เก็บไว้ในเครื่องนี้ <b class="num">${nf(cachedCount())}</b> รายการ แล้วโหลดจาก${SU.switched ? 'ชีตใหม่' : 'ชีต'}แทน รายการที่ยังรอส่งจะถูกส่งเข้า${SU.switched ? 'ชีตเดิม' : 'ชีต'}ก่อน ข้อมูลในชีตไม่หาย</p>
+    <div class="su-acts"><button class="btn btn-ghost" data-su="warnno">ยกเลิก</button><button class="btn btn-danger solid" data-su="warnyes">ล้างและเชื่อมต่อ</button></div></div>`)
+  setTimeout(() => { $('su-warn')?.scrollIntoView({ block: 'nearest', behavior: calm() ? 'auto' : 'smooth' }); document.querySelector('[data-su=warnyes]')?.focus({ preventScroll: true }) }, 50)
+}
+async function suConnect(sure) {
   const keepToken = STATUS?.hasToken && SET?.connection === 'script'
   const need = SU.mode === 'script' ? ['su-sheet', 'su-url', ...(keepToken ? [] : ['su-token'])] : ['su-sheet']
   const miss = need.map($).filter((i) => !i.value.trim())
   if (SU.mode === 'service' && !SU.fileText && !(STATUS?.clientEmail && SET?.connection === 'service')) miss.push(document.querySelector('.su-file'))
   if (miss.length) { miss.forEach((i) => { i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad') }); miss[0].focus(); return }
-  SU.sheet = $('su-sheet').value.trim(); SU.url = $('su-url')?.value.trim(); const token = $('su-token')?.value.trim(); SU.busy = true
-  const btn = document.querySelector('[data-su=connect]'); btn.disabled = true
-  const ul = $('su-checks'); ul.innerHTML = ''
+  SU.sheet = $('su-sheet').value.trim(); SU.url = $('su-url')?.value.trim(); const token = $('su-token')?.value.trim()
   const oldKey = sheetKey(SET?.sheetUrl) || (SET?.connection === 'script' ? (SET?.scriptUrl || '') : '')
   // a device that was connected before starts over from the sheet: its cached copy is
   // cleared before the first pull, so a sheet with empty tabs loads instead of failing
   SU.reset = !!oldKey
   SU.switched = SU.reset && oldKey !== (sheetKey(SU.sheet) || (SU.mode === 'script' ? SU.url : ''))
+  if (SU.reset && cachedCount() && !sure) return suWarn()
+  $('su-warn')?.remove(); document.querySelector('.su-step > .su-acts').hidden = false
+  SU.busy = true
+  const btn = document.querySelector('[data-su=connect]'); btn.disabled = true
+  const ul = $('su-checks'); ul.innerHTML = ''
   const check = async (l, fn) => {
     const li = document.createElement('li'); li.innerHTML = `<span class="sp"></span>${l}<b></b>`; ul.append(li)
     try { const ok = await fn(); li.classList.add('ok'); li.querySelector('b').textContent = ok }
@@ -1679,6 +1703,8 @@ document.addEventListener('click', (e) => {
     inp.onchange = async () => { const f = inp.files?.[0]; if (!f) return; SU.file = f.name; SU.fileText = await f.text(); t.textContent = f.name; t.classList.remove('bad') }
     inp.click(); return }
   if (a === 'connect') return suConnect()
+  if (a === 'warnyes') return suConnect(true)
+  if (a === 'warnno') { $('su-warn')?.remove(); const acts = document.querySelector('.su-step > .su-acts'); acts.hidden = false; return acts.querySelector('[data-su=connect]')?.focus() }
   if (a === 'enter' || a === 'skip') return closeSetup()
 })
 $('setup').addEventListener('keydown', (e) => { if (e.key === 'Enter' && SU.step === 1 && e.target.tagName === 'INPUT') { e.preventDefault(); suConnect() } })

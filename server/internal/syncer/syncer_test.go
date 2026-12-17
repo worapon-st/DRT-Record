@@ -473,7 +473,7 @@ func TestRetryAfterCrashIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestPullRemovesDeletedRowsButKeepsPendingAndRefusesEmptyRead(t *testing.T) {
+func TestPullRemovesDeletedRowsKeepsPendingAndTakesEmptyTab(t *testing.T) {
 	f := template()
 	addRow(f, map[int]any{0: "k1", 1: "1", 3: "2026-01-05", 6: "a", 9: "b"})
 	addRow(f, map[int]any{0: "k2", 1: "2", 3: "2026-01-06", 6: "a", 9: "b"})
@@ -496,12 +496,12 @@ func TestPullRemovesDeletedRowsButKeepsPendingAndRefusesEmptyRead(t *testing.T) 
 		t.Fatalf("records = %d, want 2", n)
 	}
 
-	f.Tabs[rt] = f.Tabs[rt][:headerRow] // all data rows gone (wrong tab, cleared sheet…)
-	if _, err := s.Pull(ctx); err == nil || !strings.Contains(err.Error(), "not clearing") {
-		t.Fatalf("empty read: err = %v, want refusal", err)
+	f.Tabs[rt] = f.Tabs[rt][:headerRow] // every data row gone (an emptied sheet, a fresh copy)
+	if _, err := s.Pull(ctx); err != nil {
+		t.Fatalf("empty tab: %v", err)
 	}
-	if n := count(t, db, "SELECT COUNT(*) FROM records"); n != 2 {
-		t.Fatalf("cache cleared by an empty read: %d records", n)
+	if n := count(t, db, "SELECT COUNT(*) FROM records"); n != 1 { // only the unpushed record stays
+		t.Fatalf("records after an empty tab = %d, want 1", n)
 	}
 }
 

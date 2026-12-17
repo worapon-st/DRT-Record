@@ -708,6 +708,11 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 .su-file{width:100%;justify-content:flex-start;color:var(--t2)}
 .su-acts{display:flex;gap:10px;justify-content:center;width:100%;margin-top:6px}
 .su-acts .btn-ghost{margin-right:auto}
+.su-warn{width:100%;text-align:left;display:grid;gap:8px;padding:14px 16px;border-radius:12px;border:1px solid var(--late);background:color-mix(in srgb,var(--late) 8%,transparent);animation:popdown .3s var(--ease)}
+.su-warn > b{font-size:15px}
+.su-warn p{margin:0;font-size:13px;line-height:1.6;color:var(--t2)}
+.su-warn p b{color:var(--fg)}
+.su-warn .su-acts{margin-top:4px}
 .su-big{height:44px;padding:0 28px;font-size:15px}
 .su-skip{all:unset;cursor:pointer;color:var(--t3);font-size:13px;border-radius:4px}
 .su-skip:hover{color:var(--fg);text-decoration:underline}

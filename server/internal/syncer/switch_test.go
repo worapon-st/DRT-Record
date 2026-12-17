@@ -112,9 +112,6 @@ func TestClearCacheLoadsEmptiedSheet(t *testing.T) {
 	mustSync(t, s)
 
 	cur = emptyCopy()
-	if _, _, err := s.Sync(ctx); err == nil {
-		t.Fatal("sync with cached rows and an empty tab should refuse")
-	}
 	if _, err := store.CreateRecord(ctx, db, store.Record{AcceptDate: "2026-03-01", Description: "ค้าง"}, store.Actor{}); err != nil {
 		t.Fatal(err)
 	}
