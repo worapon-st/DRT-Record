@@ -407,10 +407,11 @@ td .tp{font-weight:500}
 .sh-b .desc{color:var(--t2);margin:0 0 20px}
 .sh-b.fresh > *{animation:fade .35s var(--ease) backwards}
 .sh-b.fresh > *:nth-child(2){animation-delay:.04s} .sh-b.fresh > *:nth-child(3){animation-delay:.08s} .sh-b.fresh > *:nth-child(4){animation-delay:.12s} .sh-b.fresh > *:nth-child(5){animation-delay:.16s}
-dl.meta{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin:0 0 24px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-dl.meta > div{background:var(--card);padding:10px 12px;min-width:0}
+/* the item's details: one per row, the label beside its value */
+dl.meta{display:grid;grid-template-columns:1fr;gap:1px;margin:0 0 24px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+dl.meta > div{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:baseline;background:var(--card);padding:9px 12px;min-width:0}
 dl.meta > div.w{grid-column:1/-1}
-dl.meta dt{font-size:11px;color:var(--t2);margin-bottom:2px}
+dl.meta dt{font-size:12px;color:var(--t2)}
 dl.meta dd{margin:0;font-size:14px;overflow-wrap:anywhere}
 dl.meta .nil{color:var(--t3)}
 /* the detail sheet's status: three steps, the ones reached in the state's colour */

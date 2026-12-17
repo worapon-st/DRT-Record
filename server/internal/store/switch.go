@@ -24,24 +24,38 @@ const carryKey = "carry_lists"
 // pickers keep working whether or not the new sheet has data yet.
 func SwitchSheet(ctx context.Context, db *sql.DB, s Settings) error {
 	return inTx(ctx, db, func(tx *sql.Tx) error {
-		var n int
-		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM outbox").Scan(&n); err != nil {
+		if err := clearCache(ctx, tx); err != nil {
 			return err
-		}
-		if n > 0 {
-			return fmt.Errorf("%w (%d items)", ErrPending, n)
-		}
-		for _, q := range []string{
-			"DELETE FROM records", "DELETE FROM docs", "DELETE FROM change_log",
-			"DELETE FROM sync_state WHERE k IN ('last_pull', 'last_sync', 'last_error')",
-			"INSERT INTO sync_state (k, v) VALUES ('" + carryKey + "', '1') ON CONFLICT(k) DO UPDATE SET v = '1'",
-		} {
-			if _, err := tx.ExecContext(ctx, q); err != nil {
-				return err
-			}
 		}
 		return saveSettings(ctx, tx, s)
 	})
+}
+
+// ClearCache empties this device's copy of the sheet (as SwitchSheet does, without
+// touching the settings), so the next pull loads the sheet as it is now, even when its
+// tabs have no rows yet. Setup runs it after every reconnect.
+func ClearCache(ctx context.Context, db *sql.DB) error {
+	return inTx(ctx, db, func(tx *sql.Tx) error { return clearCache(ctx, tx) })
+}
+
+func clearCache(ctx context.Context, tx *sql.Tx) error {
+	var n int
+	if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM outbox").Scan(&n); err != nil {
+		return err
+	}
+	if n > 0 {
+		return fmt.Errorf("%w (%d items)", ErrPending, n)
+	}
+	for _, q := range []string{
+		"DELETE FROM records", "DELETE FROM docs", "DELETE FROM change_log",
+		"DELETE FROM sync_state WHERE k IN ('last_pull', 'last_sync', 'last_error')",
+		"INSERT INTO sync_state (k, v) VALUES ('" + carryKey + "', '1') ON CONFLICT(k) DO UPDATE SET v = '1'",
+	} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // CarryLists are the lists to offer a newly connected sheet (nil once they were written).

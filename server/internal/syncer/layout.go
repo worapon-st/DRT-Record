@@ -181,7 +181,8 @@ func toRow(r store.Record) []any {
 }
 
 // idAllocator hands out the next record ID per accept-year, copying the existing format:
-// "125" → "126", "0125/2569" → "0126/2569". New years restart at 1 in the latest format.
+// "125" → "126", "0125/2569" → "0126/2569". New years restart at 1 in the latest format;
+// a sheet with no IDs yet starts at 0001/<Buddhist year>.
 type idAllocator struct {
 	maxByYear map[int]idFmt
 	latest    idFmt
@@ -233,6 +234,9 @@ func (a *idAllocator) next(acceptDate string) string {
 			f.prefix = strings.ReplaceAll(f.prefix, old, nw)
 			f.suffix = strings.ReplaceAll(f.suffix, old, nw)
 		}
+	} else if year > 0 {
+		// an empty sheet: the template's own format, 0001/<Buddhist year>
+		f = idFmt{n: 1, width: 4, suffix: "/" + strconv.Itoa(year+543), year: year}
 	} else {
 		f = idFmt{n: 1, width: 1, year: year}
 	}

@@ -76,7 +76,7 @@ func TestDocRegisterRoundTrip(t *testing.T) {
 	if f.Get("report", 4, 0) != nd.KeyID || f.Get("report", 4, 1) != "0008/2569" || f.Get("report", 4, 5) != "0001/99" {
 		t.Errorf("report row = %v", f.Tabs["report"][4])
 	}
-	if f.Get("extra-doc", 5, 0) != xd.KeyID || f.Get("extra-doc", 5, 1) != "1" {
+	if f.Get("extra-doc", 5, 0) != xd.KeyID || f.Get("extra-doc", 5, 1) != "0001/2569" { // an empty tab starts in the template format
 		t.Errorf("extra-doc row = %v", f.Tabs["extra-doc"][5])
 	}
 	if got, _ := store.GetDoc(ctx, s.DB, nd.KeyID); got.ID != "0008/2569" {

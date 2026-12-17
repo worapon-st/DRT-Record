@@ -356,6 +356,14 @@ func (s *Syncer) SaveSettings(ctx context.Context, st store.Settings) (store.Set
 	return st, store.SwitchSheet(ctx, s.DB, st)
 }
 
+// ClearCache empties this device's copy of the sheet once no sync is running
+// (store.ClearCache); the next sync loads the sheet afresh.
+func (s *Syncer) ClearCache(ctx context.Context) error {
+	s.run.Lock()
+	defer s.run.Unlock()
+	return store.ClearCache(ctx, s.DB)
+}
+
 // Test checks the connection and tab layout without writing anything.
 func (s *Syncer) Test(ctx context.Context) (string, error) {
 	c, st, err := s.open(ctx)

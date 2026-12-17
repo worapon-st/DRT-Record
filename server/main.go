@@ -16,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/worapon-st/drt-complain-tracker/server/internal/api"
+	"github.com/worapon-st/drt-complain-tracker/server/internal/sheets"
 	"github.com/worapon-st/drt-complain-tracker/server/internal/store"
 	"github.com/worapon-st/drt-complain-tracker/server/internal/syncer"
 )
@@ -24,7 +25,13 @@ func main() {
 	dbPath := flag.String("db", "drt.db", "SQLite database path")
 	addr := flag.String("addr", "127.0.0.1:0", "listen address (a fixed port for running the frontend in a browser)")
 	token := flag.String("token", os.Getenv("DRT_TOKEN"), "per-launch auth token shared with the Tauri shell")
+	fake := flag.Bool("fake-sheets", false, "dev only: sync with in-memory template sheets instead of Google")
 	flag.Parse()
+	var fakes *fakeSheets
+	if *fake {
+		fakes = &fakeSheets{m: map[string]*sheets.Fake{}}
+		log.Print("-fake-sheets: syncing with in-memory sheets, not Google")
+	}
 
 	gin.SetMode(gin.ReleaseMode)
 	// Each organization has its own database (records, lookups, settings, sheet and sync),
@@ -51,6 +58,9 @@ func main() {
 		r.Use(gin.Recovery(), cors(), auth(*token), func(c *gin.Context) { c.Set("orgLabel", label); c.Next() })
 		r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 		sy := syncer.New(db)
+		if fakes != nil {
+			fakes.attach(sy)
+		}
 		api.Register(r, db, sy.Kick) // every local write asks for a push straight away
 		api.RegisterSync(r, sy)
 		go sy.Loop(context.Background())

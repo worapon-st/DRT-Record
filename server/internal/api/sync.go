@@ -24,6 +24,7 @@ func RegisterSync(r gin.IRouter, s *syncer.Syncer) {
 	r.POST("/sync/pull", h.pull)
 	r.POST("/sync/push", h.push)
 	r.POST("/sync/conflicts/:id/resolve", h.resolve)
+	r.POST("/sync/reset", h.reset)
 }
 
 type syncHandler struct{ s *syncer.Syncer }
@@ -150,6 +151,21 @@ func (h syncHandler) push(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"push": push, "pull": pull})
+}
+
+// POST /sync/reset — setup's last step before its first pull: forget the cached copy of
+// the sheet (409 pending_items while changes still wait to be pushed).
+func (h syncHandler) reset(c *gin.Context) {
+	err := h.s.ClearCache(c)
+	if errors.Is(err, store.ErrPending) {
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error(), "code": "pending_items"})
+		return
+	}
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
 func (h syncHandler) resolve(c *gin.Context) {

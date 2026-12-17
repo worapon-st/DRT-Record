@@ -579,7 +579,7 @@ func TestIDAllocator(t *testing.T) {
 	if got := b.next("2027-01-02"); got != "0001/2570" {
 		t.Errorf("new year = %q, want 0001/2570", got)
 	}
-	if got := newIDAllocator().next("2026-01-01"); got != "1" {
+	if got := newIDAllocator().next("2026-01-01"); got != "0001/2569" {
 		t.Errorf("empty sheet = %q", got)
 	}
 }

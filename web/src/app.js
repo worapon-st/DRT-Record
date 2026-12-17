@@ -1553,7 +1553,7 @@ function setupHTML() {
        <ul class="su-checks" id="su-checks"></ul>
      </div>
      <div class="su-acts"><button class="btn btn-ghost" data-su="back">ย้อนกลับ</button><button class="btn btn-p" data-su="connect" ${SU.busy ? 'disabled' : ''}>ทดสอบและเชื่อมต่อ</button></div>`,
-    `<h1>${SU.switched ? 'ย้ายไปชีตใหม่' : 'ดึงข้อมูลครั้งแรก'}</h1><p id="su-msg">${SU.switched ? 'ล้างข้อมูลชีตเดิมในเครื่องแล้ว กำลังโหลดจากชีตใหม่' : 'กำลังโหลดข้อมูลจากชีตลงเครื่อง'}</p>
+    `<h1>${SU.switched ? 'ย้ายไปชีตใหม่' : SU.reset ? 'โหลดข้อมูลใหม่จากชีต' : 'ดึงข้อมูลครั้งแรก'}</h1><p id="su-msg">${SU.switched ? 'ล้างข้อมูลชีตเดิมในเครื่องแล้ว กำลังโหลดจากชีตใหม่' : SU.reset ? 'ล้างข้อมูลเก่าในเครื่องแล้ว กำลังโหลดจากชีต' : 'กำลังโหลดข้อมูลจากชีตลงเครื่อง'}</p>
      ${SU.switched ? `<div class="su-move" id="su-move"><span class="su-sh">ชีตเดิม</span><i class="su-wire"></i><span class="su-sh new">${esc(SU.title || 'ชีตใหม่')}</span></div>` : ''}
      <div class="su-big-n num"><span id="su-n">0</span><small>เรื่อง</small></div>
      <div class="su-bar wait" id="su-barw"><i id="su-bar"></i></div>
@@ -1582,41 +1582,56 @@ async function suConnect() {
   const btn = document.querySelector('[data-su=connect]'); btn.disabled = true
   const ul = $('su-checks'); ul.innerHTML = ''
   const oldKey = sheetKey(SET?.sheetUrl) || (SET?.connection === 'script' ? (SET?.scriptUrl || '') : '')
-  SU.switched = !!oldKey && oldKey !== (sheetKey(SU.sheet) || (SU.mode === 'script' ? SU.url : ''))
+  // a device that was connected before starts over from the sheet: its cached copy is
+  // cleared before the first pull, so a sheet with empty tabs loads instead of failing
+  SU.reset = !!oldKey
+  SU.switched = SU.reset && oldKey !== (sheetKey(SU.sheet) || (SU.mode === 'script' ? SU.url : ''))
   const check = async (l, fn) => {
     const li = document.createElement('li'); li.innerHTML = `<span class="sp"></span>${l}<b></b>`; ul.append(li)
     try { const ok = await fn(); li.classList.add('ok'); li.querySelector('b').textContent = ok }
     catch (e) { li.classList.add('bad'); li.querySelector('b').textContent = 'ไม่สำเร็จ'; const m = document.createElement('li'); m.className = 'msg'; m.textContent = errMsg(e); ul.append(m); throw e }
   }
+  // nothing may still be waiting to be pushed when the cache is cleared
+  const flush = (where) => check(`ส่งรายการที่รอส่งเข้า${where}`, async () => {
+    let st = await api('/sync/status')
+    if (st.conflicts?.length) throw new Error(`มี ${nf(st.conflicts.length)} รายการขัดแย้งกับ${where} เลือกฉบับที่หน้าตั้งค่าก่อน แล้วค่อยเชื่อมต่อใหม่`)
+    if (!st.pending) return 'ไม่มีค้าง'
+    for (let i = 0; st.pending > 0 && i < 8; i++) {
+      try { await send('POST', '/sync/push') } catch (e) { if (e?.code !== 'sync_running') throw e; await new Promise((r) => setTimeout(r, 1500)) }
+      st = await api('/sync/status')
+    }
+    if (st.pending > 0) throw new Error(`ยังส่ง ${nf(st.pending)} รายการเข้า${where}ไม่ได้ ตรวจการเชื่อมต่อแล้วลองใหม่`)
+    return 'ครบแล้ว'
+  })
   try {
-    if (SU.switched) await check('ส่งรายการที่รอส่งเข้าชีตเดิม', async () => {
-      // the server clears this device's copy of the old sheet, so nothing may still be waiting for it
-      let st = await api('/sync/status')
-      if (st.conflicts?.length) throw new Error(`มี ${nf(st.conflicts.length)} รายการขัดแย้งกับชีตเดิม เลือกฉบับที่หน้าตั้งค่าก่อน แล้วค่อยเปลี่ยนชีต`)
-      for (let i = 0; st.pending > 0 && i < 8; i++) {
-        try { await send('POST', '/sync/push') } catch (e) { if (e?.code !== 'sync_running') throw e; await new Promise((r) => setTimeout(r, 1500)) }
-        st = await api('/sync/status')
-      }
-      if (st.pending > 0) throw new Error(`ยังส่ง ${nf(st.pending)} รายการเข้าชีตเดิมไม่ได้ ตรวจการเชื่อมต่อแล้วลองใหม่`)
-      return 'ครบแล้ว'
-    })
+    if (SU.switched) await flush('ชีตเดิม') // with the old connection, before it is replaced
     const was = REC.length + DOCS.report.length + DOCS['extra-doc'].length
-    await check(SU.switched ? 'บันทึกชีตใหม่ และล้างข้อมูลชีตเดิมในเครื่อง' : 'บันทึกการเชื่อมต่อ', async () => {
+    await check('บันทึกการเชื่อมต่อ', async () => {
       if (SU.mode === 'script') { await saveSet({ connection: 'script', scriptUrl: SU.url, sheetUrl: SU.sheet }); if (token) await send('PUT', '/settings/script-token', { token }) }
       else { if (SU.fileText) await api('/settings/key', { method: 'PUT', body: SU.fileText }); await saveSet({ connection: 'service', sheetUrl: SU.sheet }) }
-      if (SU.switched) { await loadAll(); behind(); return `ล้าง ${nf(was)} รายการ` }
       return 'เสร็จ'
     })
     let title = ''
     await check('เปิดชีตและตรวจแท็บ', async () => { title = (await send('POST', '/sync/test')).title; return 'สำเร็จ' })
     SU.title = title
     const li = document.createElement('li'); li.className = 'ok'; li.innerHTML = `<span class="sp"></span>${esc(title)}<b>พบชีต</b>`; ul.append(li)
+    if (SU.reset) {
+      if (!SU.switched) await flush('ชีต') // same sheet: send with the new connection
+      await check(SU.switched ? 'ล้างข้อมูลชีตเดิมออกจากเครื่อง' : 'ล้างข้อมูลเก่าในเครื่อง', async () => {
+        await send('POST', '/sync/reset'); await loadAll(); behind(); return `ล้าง ${nf(was)} รายการ`
+      })
+    }
   } catch { SU.busy = false; btn.disabled = false; return }
   await wait(500); SU.busy = false; SU.step = 2; SU.dir = 1; drawSetup(); suPull()
 }
 async function suPull() {
   const go = () => document.querySelector('[data-su=enter]')
-  try { await send('POST', '/sync/push'); await loadAll(); behind(); await pollStatus() }
+  try {
+    for (let i = 0; ; i++) { // the background sync may be running: wait for it, then sync
+      try { await send('POST', '/sync/push'); break } catch (e) { if (e?.code !== 'sync_running' || i > 10) throw e; await new Promise((r) => setTimeout(r, 1500)) }
+    }
+    await loadAll(); behind(); await pollStatus()
+  }
   catch (e) { $('su-msg').textContent = errMsg(e); $('su-barw')?.classList.replace('wait', 'bad'); go().disabled = false; return }
   $('su-barw').classList.remove('wait'); $('su-move')?.classList.add('done')
   const per = { record: REC.length, report: DOCS.report.length, 'extra-doc': DOCS['extra-doc'].length, lists: LOOK.filter((l) => l.kind !== 'SubDistrict').length }
@@ -1632,7 +1647,7 @@ async function suPull() {
     frac += share; li.classList.replace('run', 'ok')
   }
   bar.style.width = '100%'
-  $('su-msg').textContent = SU.switched && !sum ? 'ชีตใหม่ยังไม่มีเรื่อง เริ่มรับเรื่องได้เลย เลขที่จะเริ่มนับใหม่' : `พร้อมใช้งาน ข้อมูลจะซิงก์เองทุก ${S.pull} นาที`
+  $('su-msg').textContent = SU.reset && !sum ? 'ชีตใหม่ยังไม่มีเรื่อง เริ่มรับเรื่องได้เลย เลขที่จะเริ่มนับใหม่' : `พร้อมใช้งาน ข้อมูลจะซิงก์เองทุก ${S.pull} นาที`
   go().disabled = false; go().focus()
 }
 function closeSetup() {

@@ -100,3 +100,40 @@ func TestSwitchSheetClearsCacheAndCarriesLists(t *testing.T) {
 		t.Errorf("lists carried again: %v", got)
 	}
 }
+
+// Reconnecting to the same link after its rows were cleared: a plain sync refuses the
+// empty read, ClearCache lets the next sync load the sheet as it is.
+func TestClearCacheLoadsEmptiedSheet(t *testing.T) {
+	ctx := context.Background()
+	cur := template()
+	addRow(cur, map[int]any{0: "k1", 1: "0001/2569", 3: "15/02/2569", 6: "ผู้ร้อง", 9: "เรื่องเดิม"})
+	s, db := device(t, cur)
+	s.Connect = func(context.Context, []byte, string) (sheets.Client, error) { return cur, nil }
+	mustSync(t, s)
+
+	cur = emptyCopy()
+	if _, _, err := s.Sync(ctx); err == nil {
+		t.Fatal("sync with cached rows and an empty tab should refuse")
+	}
+	if _, err := store.CreateRecord(ctx, db, store.Record{AcceptDate: "2026-03-01", Description: "ค้าง"}, store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ClearCache(ctx); !errors.Is(err, store.ErrPending) {
+		t.Fatalf("clear with a pending item: %v, want ErrPending", err)
+	}
+	if _, err := db.Exec("DELETE FROM outbox"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ClearCache(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, pull := mustSync(t, s); pull.Records != 0 {
+		t.Errorf("pull = %+v", pull)
+	}
+	if n := count(t, db, "SELECT COUNT(*) FROM records"); n != 0 {
+		t.Errorf("records = %d", n)
+	}
+	if got := cur.Get("database", 1, 1); got != "เจ้าหน้าที่ทดสอบ" {
+		t.Errorf("officer list not carried: %v", got)
+	}
+}
