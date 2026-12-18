@@ -87,6 +87,14 @@
 }
 /* the form's two-up rows: both boxes on one line even when one has a hint under it */
 .form label,.form .lbl{align-content:start}
+/* reordering a Settings list: a grip at each row's left edge */
+.lrow{position:relative;padding-left:32px}
+.grip{position:absolute;left:7px;top:50%;width:18px;height:26px;margin-top:-13px;padding:4px 3px;box-sizing:border-box;border:0;border-radius:5px;cursor:grab;touch-action:none;opacity:.3;transition:opacity .15s;
+  background:radial-gradient(circle,var(--t2) 1.2px,transparent 1.6px) 0 0/6px 6px content-box}
+.lrow:hover .grip,.grip:focus-visible{opacity:1}
+.grip:focus-visible{outline:2px solid var(--ink-2)}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}
+.lrow.drag{z-index:3;background:var(--card);box-shadow:0 12px 26px -12px rgb(16 24 40/.45);transform:scale(1.01);transition:none}
 /* the add form's register switch: full width, one third each */
 .regsw .seg{display:flex;width:100%}
 .regsw .seg button{flex:1}

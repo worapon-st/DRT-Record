@@ -740,6 +740,7 @@ const GUIDE = (app) => `<div class="guide">
     <li>เครื่องอื่นในหน่วยงานเปลี่ยนลิงก์เป็นชีตใหม่ด้วย ชีตเดิมยังอยู่ครบ ใช้เป็นสำรองได้</li></ol></section>
   <section><h3>6. รายการประเภท ช่องทาง และเจ้าหน้าที่</h3><ol>
     <li>เพิ่มด้วยช่องด้านล่างของแต่ละรายการ กดชื่อเพื่อเปลี่ยนชื่อ เรื่องเดิมที่ใช้ชื่อนั้นจะเปลี่ยนตาม</li>
+    <li>ลากจุดทางซ้ายของแถว (หรือกด ↑ ↓ บนจุดนั้น) เพื่อเรียงลำดับ ตัวเลือกในแบบฟอร์มของทุกเครื่องจะเรียงตามนี้</li>
     <li>ปุ่ม × เอาออกจากตัวเลือกเท่านั้น เรื่องเดิมไม่ถูกลบ</li>
     <li>ชื่อในรายการส่งเข้าชีตให้ทุกเครื่อง ส่วนสีและสวิตช์ซ่อนเจ้าหน้าที่ใช้เฉพาะเครื่องนี้</li></ol></section>
   <section><h3>7. ลบ และเลิกทำ</h3><ol>
@@ -780,6 +781,52 @@ function printItems(items) {
   toast(`พิมพ์ ${nf(items.length)} รายการ · เลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์`)
   const imgs = [...$('print').querySelectorAll('img')]
   Promise.all(imgs.map((i) => (i.complete ? 0 : new Promise((ok) => { i.onload = i.onerror = ok })))).then(() => setTimeout(() => print(), 150))
+}
+/* ================= reordering a Settings list: drag a row by its grip, or ↑ ↓ on the grip ================= */
+const rowKeys = (ul) => [...ul.querySelectorAll('.lrow')].map((li) => li.dataset.row.slice(li.dataset.row.indexOf('§') + 1))
+// a sub-type moves only among the sub-types of its own type
+const rowGroup = (li) => li.querySelector('.par')?.textContent ?? ''
+// moves a row and slides the rows it passed into their new places
+function flipMove(ul, fn) {
+  const rows = [...ul.querySelectorAll('.lrow')], top = new Map(rows.map((r) => [r, r.getBoundingClientRect().top]))
+  fn()
+  for (const r of rows) { const d = top.get(r) - r.getBoundingClientRect().top; if (d && !r.classList.contains('drag')) r.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }) }
+}
+let DRAG = null
+document.addEventListener('pointerdown', (e) => {
+  const g = e.target.closest('.grip'); if (!g || e.button !== 0) return
+  e.preventDefault(); const li = g.closest('.lrow')
+  DRAG = { li, ul: li.parentElement, kind: li.dataset.row.split('§')[0], before: rowKeys(li.parentElement) }
+  li.classList.add('drag'); document.body.classList.add('dragging')
+})
+document.addEventListener('pointermove', (e) => {
+  if (!DRAG) return
+  const { li, ul } = DRAG, grp = rowGroup(li), sibs = [...ul.querySelectorAll('.lrow')].filter((r) => r !== li && rowGroup(r) === grp)
+  const next = sibs.find((r) => { const b = r.getBoundingClientRect(); return e.clientY < b.top + b.height / 2 })
+  const at = next || sibs.at(-1)?.nextElementSibling || null
+  if (!sibs.length || at === li || at === li.nextElementSibling) return
+  flipMove(ul, () => ul.insertBefore(li, at))
+})
+const dragEnd = () => {
+  if (!DRAG) return
+  const { li, ul, kind, before } = DRAG; DRAG = null
+  li.classList.remove('drag'); document.body.classList.remove('dragging')
+  const after = rowKeys(ul); if (after.join('\n') !== before.join('\n')) saveOrder(kind, after, before)
+}
+document.addEventListener('pointerup', dragEnd)
+document.addEventListener('pointercancel', dragEnd)
+document.addEventListener('keydown', (e) => {
+  const g = e.target.closest?.('.grip'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return
+  e.preventDefault(); const li = g.closest('.lrow'), ul = li.parentElement, before = rowKeys(ul)
+  const sibs = [...ul.querySelectorAll('.lrow')].filter((r) => rowGroup(r) === rowGroup(li)), j = sibs.indexOf(li) + (e.key === 'ArrowUp' ? -1 : 1)
+  if (j < 0 || j >= sibs.length) return
+  flipMove(ul, () => ul.insertBefore(li, e.key === 'ArrowUp' ? sibs[j] : sibs[j].nextElementSibling)); g.focus()
+  saveOrder(li.dataset.row.split('§')[0], rowKeys(ul), before)
+})
+// the order on screen becomes the list's order, here and in the sheet's database tab at the next push
+function saveOrder(kind, keys) {
+  const prev = listNow(kind), shown = uniq(kind === 'sub' ? keys.map(subName) : keys), next = [...shown, ...prev.filter((x) => !shown.includes(x))]
+  commit(`เรียงลำดับ${LISTS[kind].unit}ใหม่`, () => putList(LISTS[kind].kind, next), () => putList(LISTS[kind].kind, prev))
 }
 // a blank item for the add form; switching register there keeps the date, topic and detail
 function draftFor(rg, keep = {}) {
@@ -1052,6 +1099,7 @@ const LISTS = {
 const listNow = (kind) => { const L = LISTS[kind]; return lk(L.kind).length ? lk(L.kind) : kind === 'type' ? [...TYPES] : kind === 'sub' ? uniq(Object.values(SUBT).flat()) : kind === 'chan' ? [...CHANNELS] : [...OFFICERS] }
 function listRows(kind, fresh) {
   return LISTS[kind].items().map((it) => `<li class="lrow ${it.k === fresh ? 'new' : ''} ${kind === 'off' && S.off.has(it.k) ? 'off' : ''}" data-row="${esc(kind + '§' + it.k)}">
+    <button type="button" class="grip" title="ลากเพื่อเรียงลำดับ" aria-label="เรียงลำดับ ${esc(it.name)} (ลาก หรือกด ↑ ↓)"></button>
     ${it.col ? `<button type="button" class="swb" data-recolor="${esc(kind + '§' + it.k)}" style="background:${it.col}" aria-label="เปลี่ยนสี ${esc(it.name)}"></button>` : '<span></span>'}
     <button type="button" class="nm ren" data-rename="${esc(kind + '§' + it.k)}" title="กดเพื่อเปลี่ยนชื่อ">${esc(it.name)}</button>
     ${kind === 'sub' ? (it.par ? `<span class="par"><span class="tdot" style="background:${TC[it.par]};margin:0"></span>${esc(it.par)}</span>` : '<span class="par" style="color:var(--t3)">ไม่ระบุประเภท</span>') : kind === 'off' ? `<button class="tog" data-offtog="${esc(it.k)}" aria-pressed="${!S.off.has(it.k)}" aria-label="แสดง ${esc(it.name)}"></button>` : '<span></span>'}

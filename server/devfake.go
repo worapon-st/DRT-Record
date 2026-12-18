@@ -73,15 +73,22 @@ func devTemplate(seed bool, org string) *sheets.Fake {
 // seedOCPB fills a สคบ. sample sheet: its lists and twelve consumer complaints, some from
 // other provinces (AH) and each with a made-up ผู้ถูกร้อง (AI). Names are invented.
 func seedOCPB(f *sheets.Fake) {
-	lists := map[int][]string{
-		0: {"สินค้า", "บริการ", "อสังหาริมทรัพย์", "สัญญา", "โฆษณาและฉลาก", "ขายตรงและขายออนไลน์"},
-		1: {"นางสาวกนกพร ใจดี", "นายธนวัฒน์ มั่นคง", "นางสาวพิมพ์ชนก แสงทอง", "นายวีรยุทธ ศรีสุข"},
+	// the database tab holds the same lists a new สคบ. database starts with (orgs.go)
+	sd := seeds["ocpb"]
+	var subs []string
+	for _, t := range sd.Types {
+		subs = append(subs, sd.SubTypes[t]...)
 	}
-	for c, vs := range lists {
-		for i, v := range vs {
+	for c, l := range [][]string{sd.Types, sd.Lists["Officer"], subs, sd.Lists["Channel"]} {
+		if c >= 2 {
+			f.Set("database", 0, c, []string{"", "", "SubType", "Channel"}[c])
+		}
+		for i, v := range l {
 			f.Set("database", 1+i, c, v)
 		}
 	}
+	sub := []string{"เครื่องใช้ไฟฟ้า", "สั่งซื้อออนไลน์ไม่ได้รับของ", "", "อาคารชุด", "สถานออกกำลังกาย", "โฆษณาเกินจริง",
+		"ท่องเที่ยวและที่พัก", "เครื่องใช้ไฟฟ้า", "ขายตรง", "ฉลากไม่ถูกต้อง", "", "บ้านจัดสรร"}
 	for i, r := range [][]any{
 		{"0001/2569", "06-01-2026", "สายด่วน 1166", "นางสาวสุดา ทดสอบ", "โทรศัพท์มือถือเปิดไม่ติดหลังซื้อ 3 วัน", "เมืองนครปฐม", "สินค้า", "ยุติ", "นางสาวกนกพร ใจดี", "", "ร้านสมมติโฟน"},
 		{"0002/2569", "09-01-2026", "เว็บไซต์", "นายสมชาย ตัวอย่าง", "สั่งรองเท้าออนไลน์ ได้ของไม่ตรงปก", "", "ขายตรงและขายออนไลน์", "ระหว่างดำเนินการ", "นายธนวัฒน์ มั่นคง", "ราชบุรี", "ร้านค้าออนไลน์ตัวอย่าง"},
@@ -102,5 +109,6 @@ func seedOCPB(f *sheets.Fake) {
 			f.Set("record", row, c, v)
 		}
 		f.Set("record", row, 0, fmt.Sprintf("O%04d", i+1))
+		f.Set("record", row, 12, sub[i])
 	}
 }
