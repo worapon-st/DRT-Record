@@ -1679,7 +1679,7 @@ function saveOrder(kind, keys, before) {
 const reparentNow = (k, to) => { const i = k.indexOf('|'); return [k.slice(i + 1), k.slice(0, i)] }
 // a blank item for the add form; switching register there keeps the date, topic and detail
 function draftFor(rg, keep = {}) {
-  return rg === 'record' ? { topic: '', description: '', reporter: '', channel: '', district: '', subDistrict: '', province: '', respondent: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
+  return rg === 'record' ? { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', province: '', respondent: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
     : { register: rg, topic: '', description: '', sender: '', bookNumber: '', bookDate: '', ref: '', acceptDate: iso(TODAY), officer: '', ...keep }
 }
 function renderForm() {
@@ -1712,6 +1712,7 @@ function renderForm() {
       <label>รายละเอียด<textarea class="field" rows="4" data-draft="description">${esc(e.description)}</textarea></label>
       <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
       <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS, 'ต้องเลือก')}</div>
+      <div class="row">${inp('address', 'ที่อยู่')}${inp('contact', 'ติดต่อ')}</div>
       ${inp('respondent', 'ผู้ถูกร้อง')}
       ${ORG.province ? `<div class="lbl">จังหวัด<div class="seg" data-seg="form-prov" role="group" aria-label="จังหวัด">${[['0', 'นครปฐม'], ['1', 'อื่น']].map(([v, l]) => `<button type="button" data-draft-prov="${v}" aria-pressed="${e.other === (v === '1')}">${l}</button>`).join('')}</div></div>` : ''}
       ${e.other ? inp('province', 'ชื่อจังหวัด') : `<div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'ต้องเลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>`}
@@ -2164,7 +2165,7 @@ document.addEventListener('click', (e) => {
       if (S.view !== 'ledger') { S.view = 'ledger'; render(false) }
       commit(`ลงรับ "${d.topic}"`, () => DOCS[rg].includes(d) || DOCS[rg].push(d), () => DOCS[rg].splice(DOCS[rg].indexOf(d), 1))
     } else {
-      const r = { ...e, keyId: crypto.randomUUID(), id: e.id || '', address: '—', contact: '—', rev: 1 }
+      const r = { ...e, keyId: crypto.randomUUID(), id: e.id || '', rev: 1 }
       S.reg = 'record'; S.st = ''; S.q = ''; S.year = '2026'; S.sort = 'acceptDate'; S.desc = true; S.flash = r.keyId; S.open = r.keyId
       if (S.view !== 'ledger') { S.view = 'ledger'; render(false) }
       commit(`รับเรื่อง "${r.topic}"`, () => REC.includes(r) || REC.push(r), () => REC.splice(REC.indexOf(r), 1))
