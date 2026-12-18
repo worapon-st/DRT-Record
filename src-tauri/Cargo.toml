@@ -1,6 +1,6 @@
 [package]
 name = "drt-complain-tracker"
-version = "1.1.9"
+version = "1.1.10"
 description = "DRT Complain Tracker desktop app"
 authors = ["worapon-st"]
 license = ""
