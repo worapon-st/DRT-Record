@@ -830,6 +830,29 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 .sync{flex:none;white-space:nowrap;max-width:240px}
 #sync-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:980px){#sync-t{display:none}.sync{padding:0 11px}}
+
+/* ---- the saved item's rocket, and the sync button catching it ---- */
+.rocket{position:fixed;left:0;top:0;z-index:90;pointer-events:none;will-change:transform;filter:drop-shadow(0 4px 8px rgb(0 0 0/.25))}
+.rocket .fl{fill:#f5a524;transform-origin:12px 23px;animation:flame .12s linear infinite alternate}
+@keyframes flame{to{transform:scaleY(.6);fill:#f0603a}}
+.sync.hit{animation:catch .7s var(--spring)}
+.sync.hit .dot{animation:catchdot .7s ease-out}
+@keyframes catch{30%{transform:scale(1.08)}}
+@keyframes catchdot{0%{box-shadow:0 0 0 0 rgb(var(--inksh)/.7)}100%{box-shadow:0 0 0 12px rgb(var(--inksh)/0)}}
+/* ---- switch labels sit in the middle of their part ---- */
+.seg button{justify-content:center}
+/* ---- close is a cross ---- */
+.xbtn{width:36px;padding:0;position:relative;color:var(--t2)}
+.xbtn::before,.xbtn::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:1.6px;border-radius:2px;background:currentColor;transform:translate(-50%,-50%) rotate(45deg)}
+.xbtn::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.xbtn:hover{color:var(--fg);background:var(--muted)}
+/* ---- date boxes in พ.ศ. ---- */
+.dbe{position:relative;display:grid}
+.dbe>input{color:transparent!important}
+.dbe>input::-webkit-datetime-edit{color:transparent}
+.dbe::after{content:attr(data-t);position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none;font-variant-numeric:tabular-nums;font-size:14px;color:var(--fg)}
+.dbe[data-t=""]::after{content:"วว/ดด/ปปปป";color:var(--t3)}
+.dbe:has(>input:disabled)::after{color:var(--t3)}
 </style>
 </head>
 <body>
@@ -866,7 +889,7 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 const TODAY = new Date('2026-12-13T09:00:00')
 /* ================= organizations: each has its own data, sheet and colours; the logo switches between them ================= */
 const ORGS = {
-  drt: { id: 'drt', name: 'ศูนย์ดำรงธรรม จังหวัดนครปฐม', alt: 'ศูนย์ดำรงธรรม 1567 จังหวัดนครปฐม', logo: 'logo-1567.png', province: false },
+  drt: { moi: true, id: 'drt', name: 'ศูนย์ดำรงธรรม จังหวัดนครปฐม', alt: 'ศูนย์ดำรงธรรม 1567 จังหวัดนครปฐม', logo: 'logo-1567.png', province: false },
   ocpb: { id: 'ocpb', name: 'สำนักงานคณะกรรมการคุ้มครองผู้บริโภค (สคบ.)', alt: 'สำนักงานคณะกรรมการคุ้มครองผู้บริโภค', logo: 'logo-ocpb.png', province: true },
 }
 let ORG = ORGS.drt
@@ -1528,7 +1551,7 @@ function renderLayer() {
       ${done ? '' : `<div><p class="sec">อายุเรื่อง <span class="num" style="color:${late ? 'var(--late)' : 'var(--fg)'}">${a} วัน</span></p>
         <div class="track ${late ? 'late' : ''}"><i style="width:${(a / span) * 100}%"></i><span class="m30" style="left:${(LATE / span) * 100}%"></span></div>
         <div class="track-l"><span>รับ ${fmt(r.acceptDate)}</span><span>${LATE} วัน</span><span>วันนี้</span></div></div>`}
-      ${metaCells([[['เลขที่', `<span class="num">${esc(r.id || 'รอเลขรับ')}</span>`], ['วันที่รับ', fmt(r.acceptDate)]], [['ผู้ร้อง', esc(r.reporter)], ['ช่องทาง', esc(r.channel)]], [['ที่อยู่', esc(r.address)], ['ติดต่อ', esc(r.contact)]], [['ผู้ถูกร้อง', esc(r.respondent)]],
+      ${metaCells([[['เลขที่', `<span class="num">${esc(r.id || 'รอเลขรับ')}</span>`], ['วันที่รับ', fmt(r.acceptDate)]], ...(ORG.moi ? [[['MOI ID', r.key ? `<span class="num">${esc(r.key)}</span>` : '']]] : []), [['ผู้ร้อง', esc(r.reporter)], ['ช่องทาง', esc(r.channel)]], [['ที่อยู่', esc(r.address)], ['ติดต่อ', esc(r.contact)]], [['ผู้ถูกร้อง', esc(r.respondent)]],
         r.province ? [['จังหวัด', esc(r.province)]] : [['อำเภอ', esc(r.district)], ['ตำบล', esc(r.subDistrict)]], [['ประเภท', r.type ? `<span class="tdot" style="background:${TC[r.type]}"></span>${esc(r.type)}` : ''], ['ประเภทย่อย', esc(r.subType)]], [['เจ้าหน้าที่', esc(r.officer)], ['สถานะ', esc(r.state)]], ...(r.remark ? [[['หมายเหตุ', esc(r.remark)]]] : [])])}
       ${near.length ? `<div class="near"><p class="sec">ต.${esc(r.subDistrict)} ปี ${be(yr)} <b class="num">${nf(near.length)}</b> เรื่อง · ประเภทเดียวกัน <b class="num">${nf(near.filter((x) => x.type === r.type).length)}</b></p>
         <div class="mbars">${mc.map((c, i) => `<i class="${i === mo ? 'me' : ''} ${c ? '' : 'z'}" style="--h:${c ? Math.max(10, (c / mmx) * 100) : 0}%;--i:${i}" title="${MON[i]} · ${nf(c)} เรื่อง"></i>`).join('')}</div>
@@ -1546,7 +1569,7 @@ function renderLayer() {
   const hadDlg = !!L.querySelector('.dlg')
   L.innerHTML = `<div class="scrim" data-act="close" style="${had ? 'animation:none' : ''}"></div>
     <aside class="sheet" style="${had ? 'animation:none' : ''}" role="dialog" aria-label="รายละเอียด">
-      <div class="sh-h">${S.trail?.length ? `<button class="btn btn-ghost cardback" data-act="cardback" title="กลับไปรายการก่อนหน้า">‹ ${esc(find(S.trail.at(-1))?.id || 'กลับ')}</button>` : ''}<b>${title}</b><span class="spacer"></span><button class="btn btn-ghost" data-act="printone" title="พิมพ์ หรือบันทึกเป็น PDF">พิมพ์</button>${S.open ? `<button class="btn btn-ghost ${r.pin ? 'pin-on' : ''}" data-pin="${r.keyId}">${PIN}${r.pin ? 'ปักหมุดอยู่' : 'ปักหมุด'}</button>` : ''}<button class="btn btn-ghost" data-act="close" title="ปิด (Esc)">ปิด</button></div>
+      <div class="sh-h">${S.trail?.length ? `<button class="btn btn-ghost cardback" data-act="cardback" title="กลับไปรายการก่อนหน้า">‹ ${esc(find(S.trail.at(-1))?.id || 'กลับ')}</button>` : ''}<b>${title}</b><span class="spacer"></span><button class="btn btn-ghost" data-act="printone" title="พิมพ์ หรือบันทึกเป็น PDF">พิมพ์</button>${S.open ? `<button class="btn btn-ghost ${r.pin ? 'pin-on' : ''}" data-pin="${r.keyId}">${PIN}${r.pin ? 'ปักหมุดอยู่' : 'ปักหมุด'}</button>` : ''}<button class="btn btn-ghost xbtn" data-act="close" title="ปิด (Esc)" aria-label="ปิด"></button></div>
       <div class="sh-b ${same ? '' : 'fresh'}" data-who="${esc(who)}">${body}</div><div class="sh-f">${foot}</div></aside>
     ${S.dlg ? dialogHTML(hadDlg) : ''}`
   L.querySelector('.sh-b').scrollTop = keepScroll
@@ -1609,7 +1632,7 @@ const itemReg = (r) => ('state' in r ? 'record' : DOCS.report.includes(r) ? 'rep
 function itemRows(r) {
   const rg = itemReg(r), d = (v) => (v ? fmt(v) : '')
   return rg === 'record'
-    ? [['เลขที่', r.id || 'รอเลขรับ'], ['วันที่รับ', d(r.acceptDate)], ['หัวข้อ', r.topic], ['รายละเอียด', r.description], ['ผู้ร้อง', r.reporter], ['ช่องทาง', r.channel],
+    ? [['เลขที่', r.id || 'รอเลขรับ'], ['วันที่รับ', d(r.acceptDate)], ['หัวข้อ', r.topic], ['รายละเอียด', r.description], ...(ORG.moi ? [['MOI ID', r.key]] : []), ['ผู้ร้อง', r.reporter], ['ช่องทาง', r.channel],
       ['ที่อยู่', r.address], ['ติดต่อ', r.contact], ['ผู้ถูกร้อง', r.respondent], ...(r.province ? [['จังหวัด', r.province]] : [['อำเภอ', r.district], ['ตำบล', r.subDistrict]]),
       ['ประเภท', r.type], ['ประเภทย่อย', r.subType], ['เจ้าหน้าที่', r.officer], ['สถานะ', r.state], ['หมายเหตุ', r.remark]]
     : [['เลขที่', r.id || 'รอเลขรับ'], ['วันที่รับ', d(r.acceptDate)], ['หัวข้อ', r.topic], ['ผู้ส่ง', r.sender], ['หนังสือที่', r.bookNumber], ['ลงวันที่', d(r.bookDate)],
@@ -1677,9 +1700,37 @@ function saveOrder(kind, keys, before) {
 }
 // a sub-type's type, picked in its row
 const reparentNow = (k, to) => { const i = k.indexOf('|'); return [k.slice(i + 1), k.slice(0, i)] }
+// MOI ID: the Key column (C) of the record tab, kept only by ศูนย์ดำรงธรรม
+// a saved item flies to the sync button, which carries it to the sheet
+const ROCKET = '<svg viewBox="0 0 24 34" width="22" height="31" aria-hidden="true"><path class="fl" d="M8.6 23h6.8L12 33z"/><path d="M12 1c5.2 4.2 7.2 10.4 6 19H6C4.8 11.4 6.8 5.2 12 1z" fill="var(--ink)"/><circle cx="12" cy="11" r="2.7" fill="#fff"/><path d="M6.2 14.5 2 23l4.6-1.4zM17.8 14.5 22 23l-4.6-1.4z" fill="var(--ink)" opacity=".7"/></svg>'
+function launch(from) {
+  const s = $('sync'); if (!from || !s || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const a = from.getBoundingClientRect(), b = s.getBoundingClientRect(), dot = s.querySelector('.dot')?.getBoundingClientRect() || b
+  const x0 = a.left + a.width / 2, y0 = a.top + a.height / 2, x1 = dot.left + dot.width / 2, y1 = dot.top + dot.height / 2
+  const xm = x0 + (x1 - x0) * 0.12, ym = Math.min(y0, y1) + (y0 - Math.min(y0, y1)) * 0.55 - 40
+  const turn = Math.atan2(y1 - ym, x1 - xm) * 180 / Math.PI + 90, at = (x, y, r, k) => `translate(${x - 11}px,${y - 15}px) rotate(${r}deg) scale(${k})`
+  const el = document.createElement('div'); el.className = 'rocket'; el.innerHTML = ROCKET; document.body.append(el)
+  el.animate([
+    { transform: at(x0, y0, 0, 0.3), opacity: 0 },
+    { transform: at(x0, y0 - 18, 0, 1), opacity: 1, offset: 0.16, easing: 'cubic-bezier(.3,0,.6,1)' },
+    { transform: at(xm, ym, turn, 1), opacity: 1, offset: 0.42, easing: 'cubic-bezier(.55,0,.85,.4)' },
+    { transform: at(x1, y1, turn, 0.45), opacity: 1, offset: 0.96 },
+    { transform: at(x1, y1, turn, 0.2), opacity: 0 },
+  ], { duration: 1050, fill: 'forwards' }).onfinish = () => { el.remove(); s.classList.remove('hit'); void s.offsetWidth; s.classList.add('hit'); setTimeout(() => s.classList.remove('hit'), 700) }
+}
+// date boxes show the Buddhist-era year: the native box can only write CE, so its own text sits under a วว/ดด/พ.ศ. label
+const beText = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? `${m[3]}/${m[2]}/${+m[1] + 543}` : '' }
+function beWrap() {
+  for (const i of document.querySelectorAll('input[type=date]:not([data-bew])')) {
+    i.dataset.bew = '1'; const w = document.createElement('span'); w.className = 'dbe'; w.dataset.t = beText(i.value)
+    i.replaceWith(w); w.append(i)
+  }
+}
+new MutationObserver(beWrap).observe(document.body, { childList: true, subtree: true }); beWrap()
+for (const ev of ['input', 'change', 'focusout']) document.addEventListener(ev, (e) => { const i = e.target; if (i.matches?.('input[type=date]') && i.parentElement?.classList.contains('dbe')) i.parentElement.dataset.t = beText(i.value) }, true)
 // a blank item for the add form; switching register there keeps the date, topic and detail
 function draftFor(rg, keep = {}) {
-  return rg === 'record' ? { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', province: '', respondent: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
+  return rg === 'record' ? { key: '', topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', province: '', respondent: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
     : { register: rg, topic: '', description: '', sender: '', bookNumber: '', bookDate: '', ref: '', acceptDate: iso(TODAY), officer: '', ...keep }
 }
 function renderForm() {
@@ -1710,6 +1761,7 @@ function renderForm() {
       <div class="row">${idf}${inp('acceptDate', 'วันที่รับ', 'date')}</div>
       ${inp('topic', 'หัวข้อ')}
       <label>รายละเอียด<textarea class="field" rows="4" data-draft="description">${esc(e.description)}</textarea></label>
+      ${ORG.moi ? inp('key', 'MOI ID') : ''}
       <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
       <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS, 'ต้องเลือก')}</div>
       <div class="row">${inp('address', 'ที่อยู่')}${inp('contact', 'ติดต่อ')}</div>
@@ -1726,7 +1778,7 @@ function renderForm() {
   const title = S.edit.keyId ? `แก้ไข${S.edit.register ? 'หนังสือ' : 'เรื่อง'} ${esc(S.edit.id || '')}` : S.edit.register ? `ลงรับ${reg[S.edit.register]}` : 'รับเรื่องใหม่', [ox, oy] = S.fo || [0, 0]
   F.innerHTML = `<div class="scrim" data-act="cancel" style="z-index:38;${had ? 'animation:none' : ''}"></div>
     <form class="dlg fdlg ${had ? '' : 'fresh'}" onsubmit="return false" role="dialog" aria-modal="true" aria-label="${title}" style="--ox:${ox}px;--oy:${oy}px;${had ? 'animation:none' : ''}">
-      <div class="fd-h"><h2>${title}</h2><button type="button" class="btn btn-ghost" data-act="cancel" title="ปิด (Esc)">ปิด</button></div>
+      <div class="fd-h"><h2>${title}</h2><button type="button" class="btn btn-ghost xbtn" data-act="cancel" title="ปิด (Esc)" aria-label="ปิด"></button></div>
       <div class="fd-b">${body}</div><div class="acts">${foot.replace('<button class="btn btn-p" data-act="save">บันทึก</button><button class="btn btn-ghost" data-act="cancel">ยกเลิก</button>', '<span style="color:var(--t3);font-size:12px;margin-right:auto">Ctrl+Enter บันทึก</span><button type="button" class="btn btn-ghost" data-act="cancel">ยกเลิก</button><button type="button" class="btn btn-p" data-act="save">บันทึก</button>')}</div></form>`
   F.querySelector('.fd-b').scrollTop = sc
   thumbs()
@@ -2148,7 +2200,7 @@ document.addEventListener('click', (e) => {
       for (const [k, m] of Object.entries(must)) if (!String(e[k] ?? '').trim()) err[k] = m
     }
     if (Object.keys(err).length) { e.err = err; return renderLayer() }
-    delete e.err; S.edit = null
+    delete e.err; S.edit = null; launch(t)
     if (e.anon) e.reporter = ANON
     if (!e.register && e.state === WAIT) e.officer = ''
     delete e.anon

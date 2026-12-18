@@ -872,3 +872,26 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 .sync{flex:none;white-space:nowrap;max-width:240px}
 #sync-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:980px){#sync-t{display:none}.sync{padding:0 11px}}
+
+/* ---- the saved item's rocket, and the sync button catching it ---- */
+.rocket{position:fixed;left:0;top:0;z-index:90;pointer-events:none;will-change:transform;filter:drop-shadow(0 4px 8px rgb(0 0 0/.25))}
+.rocket .fl{fill:#f5a524;transform-origin:12px 23px;animation:flame .12s linear infinite alternate}
+@keyframes flame{to{transform:scaleY(.6);fill:#f0603a}}
+.sync.hit{animation:catch .7s var(--spring)}
+.sync.hit .dot{animation:catchdot .7s ease-out}
+@keyframes catch{30%{transform:scale(1.08)}}
+@keyframes catchdot{0%{box-shadow:0 0 0 0 rgb(var(--inksh)/.7)}100%{box-shadow:0 0 0 12px rgb(var(--inksh)/0)}}
+/* ---- switch labels sit in the middle of their part ---- */
+.seg button{justify-content:center}
+/* ---- close is a cross ---- */
+.xbtn{width:36px;padding:0;position:relative;color:var(--t2)}
+.xbtn::before,.xbtn::after{content:"";position:absolute;left:50%;top:50%;width:16px;height:1.6px;border-radius:2px;background:currentColor;transform:translate(-50%,-50%) rotate(45deg)}
+.xbtn::after{transform:translate(-50%,-50%) rotate(-45deg)}
+.xbtn:hover{color:var(--fg);background:var(--muted)}
+/* ---- date boxes in พ.ศ. ---- */
+.dbe{position:relative;display:grid}
+.dbe>input{color:transparent!important}
+.dbe>input::-webkit-datetime-edit{color:transparent}
+.dbe::after{content:attr(data-t);position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none;font-variant-numeric:tabular-nums;font-size:14px;color:var(--fg)}
+.dbe[data-t=""]::after{content:"วว/ดด/ปปปป";color:var(--t3)}
+.dbe:has(>input:disabled)::after{color:var(--t3)}
