@@ -785,7 +785,7 @@ function printItems(items) {
 /* ================= reordering a Settings list: drag a row by its grip, or ↑ ↓ on the grip ================= */
 const rowKeys = (ul) => [...ul.querySelectorAll('.lrow')].map((li) => li.dataset.row.slice(li.dataset.row.indexOf('§') + 1))
 // a sub-type moves only among the sub-types of its own type
-const rowGroup = (li) => li.querySelector('.par')?.textContent ?? ''
+const rowGroup = (li) => li.querySelector('.par select')?.value ?? li.querySelector('.par')?.textContent ?? ''
 // moves a row and slides the rows it passed into their new places
 function flipMove(ul, fn) {
   const rows = [...ul.querySelectorAll('.lrow')], top = new Map(rows.map((r) => [r, r.getBoundingClientRect().top]))
@@ -828,6 +828,8 @@ function saveOrder(kind, keys) {
   const prev = listNow(kind), shown = uniq(kind === 'sub' ? keys.map(subName) : keys), next = [...shown, ...prev.filter((x) => !shown.includes(x))]
   commit(`เรียงลำดับ${LISTS[kind].unit}ใหม่`, () => putList(LISTS[kind].kind, next), () => putList(LISTS[kind].kind, prev))
 }
+// a sub-type's type, picked in its row
+const reparentNow = (k, to) => { const i = k.indexOf('|'); return [k.slice(i + 1), k.slice(0, i)] }
 // a blank item for the add form; switching register there keeps the date, topic and detail
 function draftFor(rg, keep = {}) {
   return rg === 'record' ? { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', province: '', respondent: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
@@ -1102,7 +1104,7 @@ function listRows(kind, fresh) {
     <button type="button" class="grip" title="ลากเพื่อเรียงลำดับ" aria-label="เรียงลำดับ ${esc(it.name)} (ลาก หรือกด ↑ ↓)"></button>
     ${it.col ? `<button type="button" class="swb" data-recolor="${esc(kind + '§' + it.k)}" style="background:${it.col}" aria-label="เปลี่ยนสี ${esc(it.name)}"></button>` : '<span></span>'}
     <button type="button" class="nm ren" data-rename="${esc(kind + '§' + it.k)}" title="กดเพื่อเปลี่ยนชื่อ">${esc(it.name)}</button>
-    ${kind === 'sub' ? (it.par ? `<span class="par"><span class="tdot" style="background:${TC[it.par]};margin:0"></span>${esc(it.par)}</span>` : '<span class="par" style="color:var(--t3)">ไม่ระบุประเภท</span>') : kind === 'off' ? `<button class="tog" data-offtog="${esc(it.k)}" aria-pressed="${!S.off.has(it.k)}" aria-label="แสดง ${esc(it.name)}"></button>` : '<span></span>'}
+    ${kind === 'sub' ? `<label class="par parsel"><span class="tdot" style="background:${it.par ? TC[it.par] : 'var(--t3)'};margin:0"></span><select data-reparent="${esc(it.k)}" aria-label="ประเภทหลักของ ${esc(it.name)}" title="เลือกเพื่อย้ายไปอยู่ใต้ประเภทอื่น"><option value="" ${it.par ? '' : 'selected'}>ไม่ระบุประเภท</option>${TYPES.map((t) => `<option value="${esc(t)}" ${t === it.par ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : kind === 'off' ? `<button class="tog" data-offtog="${esc(it.k)}" aria-pressed="${!S.off.has(it.k)}" aria-label="แสดง ${esc(it.name)}"></button>` : '<span></span>'}
     <span class="ct">${nf(it.n)} ${kind === 'off' ? 'รายการ' : 'เรื่อง'}</span><button type="button" class="x" data-remove="${esc(kind + '§' + it.k)}" aria-label="ลบ ${esc(it.name)}" title="เอาออกจากรายการ (เรื่องเดิมยังใช้ชื่อนี้)">×</button></li>`).join('')
 }
 const redrawList = (kind, fresh) => { const el = $(LISTS[kind].el); if (el) el.innerHTML = listRows(kind, fresh) }
@@ -1483,6 +1485,9 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target
   if (t.dataset.pickset) return setScope(t.dataset.pickset, t.value)
+  if (t.dataset.reparent !== undefined) { const [x, from] = reparentNow(t.dataset.reparent, t.value), to = t.value
+    const set = (p) => saveSet({ subTypeStyles: { ...SET.subTypeStyles, [x]: { ...(SET.subTypeStyles?.[x] || { color: '', icon: '' }), parent: p } } }).then(() => redrawSettings())
+    return commit(`ย้าย "${x}" ไปอยู่ใต้${to ? ' ' + to : 'ไม่ระบุประเภท'}`, () => set(to), () => set(from)) }
   if (t.id === 'pdf-month') { S.pdf.month = t.value; return renderPdf() }
   if (t.id === 'pdf-from' || t.id === 'pdf-to') { S.pdf[t.id.slice(4)] = t.value; return renderPdf() }
   if (t.dataset.bulk && t.value) { const k = t.dataset.bulk, v = t.value, keys = [...S.pick].filter(find), before = keys.map((x) => [x, find(x)[k]]), n = keys.length

@@ -813,6 +813,23 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 .donut.hl .dl li.on{opacity:1;background:var(--muted)}
 @media (max-width:1100px){.g-main,.g-3,.g-map{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.notes{grid-template-columns:1fr}.col-hide{display:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;transition-duration:1ms!important}html{scroll-behavior:auto}}
+
+/* ---- Settings rows: the grip has its own room, counts and labels stay on one line ---- */
+.lrows .lrow{padding-left:36px;grid-template-columns:20px minmax(0,1fr) auto auto 36px}
+.lrows .lrow .grip{left:9px}
+.lrow .ct{white-space:nowrap;min-width:72px}
+.lrow .par{min-width:0}
+/* a sub-type's type is a drop-down: it looks like the label until pointed at */
+.parsel select{appearance:none;-webkit-appearance:none;border:1px solid transparent;background:transparent;color:inherit;font:inherit;font-size:12px;padding:3px 20px 3px 6px;border-radius:6px;cursor:pointer;max-width:180px;text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,var(--t3) 50%),linear-gradient(135deg,var(--t3) 50%,transparent 50%);background-position:calc(100% - 10px) 52%,calc(100% - 6px) 52%;background-size:4px 4px;background-repeat:no-repeat}
+.parsel select:hover,.parsel select:focus-visible{border-color:var(--line2);background-color:var(--card);outline:none}
+.parsel select option{background:var(--card);color:var(--fg)}
+/* the header never squeezes the sync status into a column of letters */
+.top > *{flex-shrink:0}
+.top .tabs{flex-shrink:1;min-width:0}
+.sync{flex:none;white-space:nowrap;max-width:240px}
+#sync-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:980px){#sync-t{display:none}.sync{padding:0 11px}}
 </style>
 </head>
 <body>
@@ -1611,7 +1628,7 @@ function printItems(items) {
 /* ================= reordering a Settings list: drag a row by its grip, or ↑ ↓ on the grip ================= */
 const rowKeys = (ul) => [...ul.querySelectorAll('.lrow')].map((li) => li.dataset.row.slice(li.dataset.row.indexOf('§') + 1))
 // a sub-type moves only among the sub-types of its own type
-const rowGroup = (li) => li.querySelector('.par')?.textContent ?? ''
+const rowGroup = (li) => li.querySelector('.par select')?.value ?? li.querySelector('.par')?.textContent ?? ''
 // moves a row and slides the rows it passed into their new places
 function flipMove(ul, fn) {
   const rows = [...ul.querySelectorAll('.lrow')], top = new Map(rows.map((r) => [r, r.getBoundingClientRect().top]))
@@ -1658,6 +1675,8 @@ function saveOrder(kind, keys, before) {
   }
   commit(`เรียงลำดับ${LISTS[kind].unit}ใหม่`, () => apply(keys), () => apply(before))
 }
+// a sub-type's type, picked in its row
+const reparentNow = (k, to) => { const i = k.indexOf('|'); return [k.slice(i + 1), k.slice(0, i)] }
 // a blank item for the add form; switching register there keeps the date, topic and detail
 function draftFor(rg, keep = {}) {
   return rg === 'record' ? { topic: '', description: '', reporter: '', channel: '', district: '', subDistrict: '', province: '', respondent: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
@@ -1856,7 +1875,7 @@ function listRows(kind, fresh) {
     <button type="button" class="grip" title="ลากเพื่อเรียงลำดับ" aria-label="เรียงลำดับ ${esc(it.name)} (ลาก หรือกด ↑ ↓)"></button>
     ${it.col ? `<button type="button" class="swb" data-recolor="${esc(kind + '§' + it.k)}" style="background:${it.col}" aria-label="เปลี่ยนสี ${esc(it.name)}"></button>` : '<span></span>'}
     <button type="button" class="nm ren" data-rename="${esc(kind + '§' + it.k)}" title="กดเพื่อเปลี่ยนชื่อ">${esc(it.name)}</button>
-    ${kind === 'sub' ? `<span class="par"><span class="tdot" style="background:${TC[it.par]};margin:0"></span>${esc(it.par)}</span>` : kind === 'off' ? `<button class="tog" data-offtog="${esc(it.k)}" aria-pressed="${!S.off.has(it.k)}" aria-label="แสดง ${esc(it.name)}"></button>` : '<span></span>'}
+    ${kind === 'sub' ? `<label class="par parsel"><span class="tdot" style="background:${it.par ? TC[it.par] : 'var(--t3)'};margin:0"></span><select data-reparent="${esc(it.k)}" aria-label="ประเภทหลักของ ${esc(it.name)}" title="เลือกเพื่อย้ายไปอยู่ใต้ประเภทอื่น"><option value="" ${it.par ? '' : 'selected'}>ไม่ระบุประเภท</option>${TYPES.map((t) => `<option value="${esc(t)}" ${t === it.par ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : kind === 'off' ? `<button class="tog" data-offtog="${esc(it.k)}" aria-pressed="${!S.off.has(it.k)}" aria-label="แสดง ${esc(it.name)}"></button>` : '<span></span>'}
     <span class="ct">${nf(it.n)} เรื่อง</span><button type="button" class="x" data-act="toast" aria-label="ลบ ${esc(it.name)}">×</button></li>`).join('')
 }
 const redrawList = (kind, fresh) => { const el = $(LISTS[kind].el); if (el) el.innerHTML = listRows(kind, fresh) }
@@ -2189,6 +2208,9 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target
   if (t.dataset.pickset) return setScope(t.dataset.pickset, t.value)
+  if (t.dataset.reparent !== undefined) { const [x, from] = reparentNow(t.dataset.reparent, t.value), to = t.value
+    const move = (a, b) => { SUBT[a] = (SUBT[a] || []).filter((s) => s !== x); (SUBT[b] ||= []).push(x); redrawList('sub') }
+    return commit(`ย้าย "${x}" ไปอยู่ใต้${to ? ' ' + to : 'ไม่ระบุประเภท'}`, () => move(from, to), () => move(to, from)) }
   if (t.id === 'pdf-month') { S.pdf.month = t.value; return renderPdf() }
   if (t.id === 'pdf-from' || t.id === 'pdf-to') { S.pdf[t.id.slice(4)] = t.value; return renderPdf() }
   if (t.dataset.bulk && t.value) { const k = t.dataset.bulk, v = t.value, list = [...S.pick].map(find).filter(Boolean), before = list.map((r) => [r, r[k]]), n = list.length
