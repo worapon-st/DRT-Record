@@ -110,3 +110,36 @@ func TestProvinceRoundTrip(t *testing.T) {
 		t.Fatalf("AH after edit = %#v", got)
 	}
 }
+
+func TestRespondentRoundTrip(t *testing.T) {
+	f := template()
+	addRow(f, map[int]any{0: "k1", 1: "0001/2569", 3: "2026-01-05", 6: "a", 9: "b", colRespond: "ร้านตัวอย่าง"})
+	s, db := device(t, f)
+	ctx := context.Background()
+	mustSync(t, s)
+	if got := f.Get(rt, headerRow-1, colRespond); got != "Respondent" {
+		t.Fatalf("AI header = %#v", got)
+	}
+	r, _ := store.GetRecord(ctx, db, "k1")
+	if r.Respondent != "ร้านตัวอย่าง" {
+		t.Fatalf("k1 respondent = %q", r.Respondent)
+	}
+	r.Respondent = "บริษัทตัวอย่าง จำกัด"
+	if _, err := store.UpdateRecord(ctx, db, "k1", r, store.Actor{}); err != nil {
+		t.Fatal(err)
+	}
+	mustSync(t, s)
+	if got := f.Get(rt, headerRow, colRespond); got != "บริษัทตัวอย่าง จำกัด" {
+		t.Fatalf("AI after edit = %#v", got)
+	}
+	n, err := store.CreateRecord(ctx, db, store.Record{AcceptDate: "2026-02-01", Respondent: "ห้างตัวอย่าง"}, store.Actor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.GetRecord(ctx, db, n.KeyID); got.Respondent != "ห้างตัวอย่าง" {
+		t.Fatalf("created respondent = %q", got.Respondent)
+	}
+	if hits, _ := store.ListRecords(ctx, db, store.ListQuery{Search: "ห้างตัวอย่าง"}); len(hits) != 1 {
+		t.Fatalf("search by respondent found %d", len(hits))
+	}
+}

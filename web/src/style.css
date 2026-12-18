@@ -68,6 +68,25 @@
 @keyframes copyWash{0%{opacity:.25;clip-path:circle(0 at 50% 50%)}100%{opacity:0;clip-path:circle(80% at 50% 50%)}}
 .su-tok .field.flash{animation:tokFlash .9s var(--ease)}
 @keyframes tokFlash{0%{border-color:var(--ink-2);box-shadow:0 0 0 4px var(--ink-4)}100%{box-shadow:0 0 0 0 transparent}}
+/* printing items (the card's พิมพ์, the ledger's selection): one page each */
+@media print{
+  .pitem{break-after:page;page-break-after:always;font-family:Sarabun,sans-serif;color:#0b1220}
+  .pitem:last-child{break-after:auto;page-break-after:auto}
+  .pi-h{display:flex;align-items:center;gap:12px;border-bottom:1px solid #d0d5dd;padding-bottom:10px;margin-bottom:14px}
+  .pi-h img{width:56px;height:56px;object-fit:contain}
+  .pi-h div{display:grid;gap:2px;flex:1}
+  .pi-h b{font-size:16px}
+  .pi-h span{font-size:13px;color:#4b5565}
+  .pi-h .when{margin:0;font-size:11px;color:#4b5565;align-self:flex-start;white-space:nowrap}
+  .pitem h1{font-size:18px;margin:0 0 12px}
+  .pi-t{width:100%;border-collapse:collapse;font-size:13px}
+  .pi-t th,.pi-t td{border:1px solid #d0d5dd;padding:7px 10px;text-align:left;vertical-align:top}
+  .pi-t th{width:28%;background:#f4f5f7;font-weight:600;color:#344054}
+  .pi-t td{white-space:pre-wrap;word-break:break-word}
+  .pi-t tr{break-inside:avoid}
+}
+/* the form's two-up rows: both boxes on one line even when one has a hint under it */
+.form label,.form .lbl{align-content:start}
 /* the add form's register switch: full width, one third each */
 .regsw .seg{display:flex;width:100%}
 .regsw .seg button{flex:1}

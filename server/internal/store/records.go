@@ -37,6 +37,7 @@ type Record struct {
 	SubType     string `json:"subType"`
 	SubDistrict string `json:"subDistrict"` // ตำบล (column AG)
 	Province    string `json:"province"`    // จังหวัด (column AH); blank = the home province
+	Respondent  string `json:"respondent"`  // ผู้ถูกร้อง (column AI)
 	State       string `json:"state"`
 	Officer     string `json:"officer"`
 	Remark      string `json:"remark"`
@@ -84,16 +85,16 @@ var sortColumns = map[string]string{
 }
 
 const recordCols = `key_id, id, key, accept_date, receive_date, channel, reporter, address, contact,
-  description, district, type, sub_type, state, officer, remark, pin, topic, rev, updated_at, deleted_at, sub_district, province`
+  description, district, type, sub_type, state, officer, remark, pin, topic, rev, updated_at, deleted_at, sub_district, province, respondent`
 
 type scanner interface{ Scan(...any) error }
 
 func scanRecord(s scanner) (Record, error) {
 	var r Record
-	var key, recv, ch, addr, contact, dist, typ, sub, state, off, remark, pin, topic, upd, del, subd, prov sql.NullString
+	var key, recv, ch, addr, contact, dist, typ, sub, state, off, remark, pin, topic, upd, del, subd, prov, resp sql.NullString
 	err := s.Scan(&r.KeyID, &r.ID, &key, &r.AcceptDate, &recv, &ch, &r.Reporter, &addr, &contact,
-		&r.Description, &dist, &typ, &sub, &state, &off, &remark, &pin, &topic, &r.Rev, &upd, &del, &subd, &prov)
-	r.SubDistrict, r.Province = subd.String, prov.String
+		&r.Description, &dist, &typ, &sub, &state, &off, &remark, &pin, &topic, &r.Rev, &upd, &del, &subd, &prov, &resp)
+	r.SubDistrict, r.Province, r.Respondent = subd.String, prov.String, resp.String
 	r.Key, r.ReceiveDate, r.Channel, r.Address, r.Contact = key.String, recv.String, ch.String, addr.String, contact.String
 	r.District, r.Type, r.SubType, r.State, r.Officer = dist.String, typ.String, sub.String, state.String, off.String
 	r.Remark, r.Pin, r.Topic, r.UpdatedAt, r.DeletedAt = remark.String, pin.String, topic.String, upd.String, del.String
@@ -121,7 +122,7 @@ func (q ListQuery) where() (string, []any) {
 	if s := strings.TrimSpace(q.Search); s != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s) + "%"
 		var ors []string
-		for _, c := range []string{"id", "topic", "reporter", "description", "district", "sub_district", "province", "type", "sub_type", "officer", "contact", "address"} {
+		for _, c := range []string{"id", "topic", "reporter", "description", "district", "sub_district", "province", "respondent", "type", "sub_type", "officer", "contact", "address"} {
 			ors = append(ors, c+` LIKE ? ESCAPE '\'`)
 			args = append(args, like)
 		}
@@ -229,7 +230,7 @@ func validDate(s string) bool {
 
 func (r *Record) normalize() error {
 	for _, f := range []*string{&r.AcceptDate, &r.ReceiveDate, &r.Reporter, &r.Description, &r.Channel,
-		&r.Address, &r.Contact, &r.District, &r.SubDistrict, &r.Province, &r.Type, &r.SubType, &r.State, &r.Officer, &r.Remark, &r.Pin, &r.Topic, &r.Key} {
+		&r.Address, &r.Contact, &r.District, &r.SubDistrict, &r.Province, &r.Respondent, &r.Type, &r.SubType, &r.State, &r.Officer, &r.Remark, &r.Pin, &r.Topic, &r.Key} {
 		*f = strings.TrimSpace(*f)
 	}
 	// nothing but the date is required: a blank reporter or description is kept as "-"
@@ -341,9 +342,9 @@ func CreateRecord(ctx context.Context, db *sql.DB, r Record, a Actor) (Record, e
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, "INSERT INTO records ("+recordCols+") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,?)",
+		if _, err := tx.ExecContext(ctx, "INSERT INTO records ("+recordCols+") VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,?,?,?)",
 			r.KeyID, r.ID, r.Key, r.AcceptDate, r.ReceiveDate, r.Channel, r.Reporter, r.Address, r.Contact,
-			r.Description, r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin, r.Topic, r.Rev, r.UpdatedAt, r.SubDistrict, r.Province); err != nil {
+			r.Description, r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin, r.Topic, r.Rev, r.UpdatedAt, r.SubDistrict, r.Province, r.Respondent); err != nil {
 			return err
 		}
 		return logAndQueue(ctx, tx, RegRecord, r.KeyID, r, "create", 0, a, r.UpdatedAt)
@@ -381,9 +382,9 @@ func UpdateRecord(ctx context.Context, db *sql.DB, keyID string, r Record, a Act
 		r.UpdatedAt = now()
 		if _, err := tx.ExecContext(ctx, `UPDATE records SET id = ?, key = ?, accept_date = ?, receive_date = ?, channel = ?,
 			reporter = ?, address = ?, contact = ?, description = ?, district = ?, type = ?, sub_type = ?, state = ?,
-			officer = ?, remark = ?, pin = ?, topic = ?, sub_district = ?, province = ?, rev = ?, updated_at = ? WHERE key_id = ?`,
+			officer = ?, remark = ?, pin = ?, topic = ?, sub_district = ?, province = ?, respondent = ?, rev = ?, updated_at = ? WHERE key_id = ?`,
 			r.ID, r.Key, r.AcceptDate, r.ReceiveDate, r.Channel, r.Reporter, r.Address, r.Contact, r.Description,
-			r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin, r.Topic, r.SubDistrict, r.Province, r.Rev, r.UpdatedAt, keyID); err != nil {
+			r.District, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin, r.Topic, r.SubDistrict, r.Province, r.Respondent, r.Rev, r.UpdatedAt, keyID); err != nil {
 			return err
 		}
 		out = r

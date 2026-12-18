@@ -73,7 +73,7 @@ async function loadAll() {
 const regOf = (r) => ('state' in r ? 'record' : r.register)
 const base = (rg) => (rg === 'record' ? '/records' : `/docs/${rg}`)
 const enc = encodeURIComponent
-const BLANK_REC = () => ({ keyId: '', id: '', key: '', acceptDate: '', receiveDate: '', channel: '', reporter: '', address: '', contact: '', description: '', district: '', subDistrict: '', province: '', type: '', subType: '', state: '', officer: '', remark: '', pin: '', topic: '', rev: 0, updatedAt: '' })
+const BLANK_REC = () => ({ keyId: '', id: '', key: '', acceptDate: '', receiveDate: '', channel: '', reporter: '', address: '', contact: '', description: '', district: '', subDistrict: '', respondent: '', province: '', type: '', subType: '', state: '', officer: '', remark: '', pin: '', topic: '', rev: 0, updatedAt: '' })
 const BLANK_DOC = (rg) => ({ keyId: '', register: rg, id: '', acceptDate: '', bookDate: '', sender: '', bookNumber: '', description: '', ref: '', officer: '', pin: '', topic: '', rev: 0, updatedAt: '' })
 // an edit on the newest local copy (so its rev is current): the fields go over what is stored
 async function put(keyId, fields) {
@@ -683,7 +683,7 @@ function renderLayer() {
       ${done ? '' : `<div><p class="sec">อายุเรื่อง <span class="num" style="color:${late ? 'var(--late)' : 'var(--fg)'}">${a} วัน</span></p>
         <div class="track ${late ? 'late' : ''}"><i style="width:${(a / span) * 100}%"></i><span class="m30" style="left:${(LATE / span) * 100}%"></span></div>
         <div class="track-l"><span>รับ ${fmt(r.acceptDate)}</span><span>${LATE} วัน</span><span>วันนี้</span></div></div>`}
-      ${metaCells([[['เลขที่', `<span class="num">${esc(r.id || 'รอเลขรับ')}</span>`], ['วันที่รับ', fmt(r.acceptDate)]], [['ผู้ร้อง', esc(r.reporter)], ['ช่องทาง', esc(r.channel)]], [['ที่อยู่', esc(r.address)], ['ติดต่อ', esc(r.contact)]],
+      ${metaCells([[['เลขที่', `<span class="num">${esc(r.id || 'รอเลขรับ')}</span>`], ['วันที่รับ', fmt(r.acceptDate)]], [['ผู้ร้อง', esc(r.reporter)], ['ช่องทาง', esc(r.channel)]], [['ที่อยู่', esc(r.address)], ['ติดต่อ', esc(r.contact)]], [['ผู้ถูกร้อง', esc(r.respondent)]],
         r.province ? [['จังหวัด', esc(r.province)]] : [['อำเภอ', esc(r.district)], ['ตำบล', esc(r.subDistrict)]], [['ประเภท', r.type ? `<span class="tdot" style="background:${TC[r.type]}"></span>${esc(r.type)}` : ''], ['ประเภทย่อย', esc(r.subType)]], [['เจ้าหน้าที่', esc(r.officer)], ['สถานะ', esc(r.state)]], ...(r.remark ? [[['หมายเหตุ', esc(r.remark)]]] : [])])}
       ${near.length ? `<div class="near"><p class="sec">ต.${esc(r.subDistrict)} ปี ${be(yr)} <b class="num">${nf(near.length)}</b> เรื่อง · ประเภทเดียวกัน <b class="num">${nf(near.filter((x) => x.type === r.type).length)}</b></p>
         <div class="mbars">${mc.map((c, i) => `<i class="${i === mo ? 'me' : ''} ${c ? '' : 'z'}" style="--h:${c ? Math.max(10, (c / mmx) * 100) : 0}%;--i:${i}" title="${MON[i]} · ${nf(c)} เรื่อง"></i>`).join('')}</div>
@@ -701,7 +701,7 @@ function renderLayer() {
   const hadDlg = !!L.querySelector('.dlg')
   L.innerHTML = `<div class="scrim" data-act="close" style="${had ? 'animation:none' : ''}"></div>
     <aside class="sheet" style="${had ? 'animation:none' : ''}" role="dialog" aria-label="รายละเอียด">
-      <div class="sh-h">${S.trail?.length ? `<button class="btn btn-ghost cardback" data-act="cardback" title="กลับไปรายการก่อนหน้า">‹ ${esc(find(S.trail.at(-1))?.id || 'กลับ')}</button>` : ''}<b>${title}</b><span class="spacer"></span>${S.open ? `<button class="btn btn-ghost ${r.pin ? 'pin-on' : ''}" data-pin="${r.keyId}">${PIN}${r.pin ? 'ปักหมุดอยู่' : 'ปักหมุด'}</button>` : ''}<button class="btn btn-ghost" data-act="close" title="ปิด (Esc)">ปิด</button></div>
+      <div class="sh-h">${S.trail?.length ? `<button class="btn btn-ghost cardback" data-act="cardback" title="กลับไปรายการก่อนหน้า">‹ ${esc(find(S.trail.at(-1))?.id || 'กลับ')}</button>` : ''}<b>${title}</b><span class="spacer"></span><button class="btn btn-ghost" data-act="printone" title="พิมพ์ หรือบันทึกเป็น PDF">พิมพ์</button>${S.open ? `<button class="btn btn-ghost ${r.pin ? 'pin-on' : ''}" data-pin="${r.keyId}">${PIN}${r.pin ? 'ปักหมุดอยู่' : 'ปักหมุด'}</button>` : ''}<button class="btn btn-ghost" data-act="close" title="ปิด (Esc)">ปิด</button></div>
       <div class="sh-b ${same ? '' : 'fresh'}" data-who="${esc(who)}">${body}</div><div class="sh-f">${foot}</div></aside>
     ${S.dlg ? dialogHTML(hadDlg) : ''}`
   L.querySelector('.sh-b').scrollTop = keepScroll
@@ -759,9 +759,31 @@ function connTabs(act) {
   return `<div class="ctabs"><div class="seg" data-seg="ctab" role="tablist" aria-label="การเชื่อมต่อ">${CTABS.map(([k, l]) => `<button role="tab" data-ctab="${k}" aria-pressed="${k === on}" aria-selected="${k === on}">${l}</button>`).join('')}</div>
     ${CTABS.map(([k, , p, b]) => `<div class="ctpane" data-pane="${k}" role="tabpanel"${k === on ? '' : ' hidden'}><p>${p} <a href="#s-help">ดูขั้นตอน</a></p><button class="btn${k === 'test' ? ' btn-p' : ''}" data-act="${act(k)}">${b}</button></div>`).join('')}</div>`
 }
+/* ================= printing items: one A4 page each, fields in the form's order ================= */
+const REGNAME = { record: 'เรื่องร้องเรียน', report: 'หนังสือรายงานผล', 'extra-doc': 'หนังสือเข้าอื่น' }
+const itemReg = (r) => ('state' in r ? 'record' : DOCS.report.includes(r) ? 'report' : 'extra-doc')
+function itemRows(r) {
+  const rg = itemReg(r), d = (v) => (v ? fmt(v) : '')
+  return rg === 'record'
+    ? [['เลขที่', r.id || 'รอเลขรับ'], ['วันที่รับ', d(r.acceptDate)], ['หัวข้อ', r.topic], ['รายละเอียด', r.description], ['ผู้ร้อง', r.reporter], ['ช่องทาง', r.channel],
+      ['ที่อยู่', r.address], ['ติดต่อ', r.contact], ['ผู้ถูกร้อง', r.respondent], ...(r.province ? [['จังหวัด', r.province]] : [['อำเภอ', r.district], ['ตำบล', r.subDistrict]]),
+      ['ประเภท', r.type], ['ประเภทย่อย', r.subType], ['เจ้าหน้าที่', r.officer], ['สถานะ', r.state], ['หมายเหตุ', r.remark]]
+    : [['เลขที่', r.id || 'รอเลขรับ'], ['วันที่รับ', d(r.acceptDate)], ['หัวข้อ', r.topic], ['ผู้ส่ง', r.sender], ['หนังสือที่', r.bookNumber], ['ลงวันที่', d(r.bookDate)],
+      [rg === 'report' ? 'ตอบเรื่องเลขที่' : 'สิ่งที่ส่งมาด้วย', r.ref], ['รายละเอียด', r.description], ['เจ้าหน้าที่', r.officer]]
+}
+// draws the items into #print (logo and organization on top of each page) and opens the print dialog
+function printItems(items) {
+  if (!items.length) return
+  const now = new Date(), when = `${now.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })} ${now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.`
+  $('print').innerHTML = items.map((r) => `<article class="pitem"><header class="pi-h"><img src="${ORG.logo}" alt=""><div><b>${esc(ORG.name)}</b><span>${REGNAME[itemReg(r)]}</span></div><p class="when">พิมพ์ ${when}</p></header>
+    <h1>${esc(r.topic || '-')}</h1><table class="pi-t">${itemRows(r).map(([k, v]) => `<tr><th>${k}</th><td>${v ? esc(v) : '-'}</td></tr>`).join('')}</table></article>`).join('')
+  toast(`พิมพ์ ${nf(items.length)} รายการ · เลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์`)
+  const imgs = [...$('print').querySelectorAll('img')]
+  Promise.all(imgs.map((i) => (i.complete ? 0 : new Promise((ok) => { i.onload = i.onerror = ok })))).then(() => setTimeout(() => print(), 150))
+}
 // a blank item for the add form; switching register there keeps the date, topic and detail
 function draftFor(rg, keep = {}) {
-  return rg === 'record' ? { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', province: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
+  return rg === 'record' ? { topic: '', description: '', reporter: '', address: '', contact: '', channel: '', district: '', subDistrict: '', province: '', respondent: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
     : { register: rg, topic: '', description: '', sender: '', bookNumber: '', bookDate: '', ref: '', acceptDate: iso(TODAY), officer: '', ...keep }
 }
 function renderForm() {
@@ -798,6 +820,7 @@ function renderForm() {
       <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
       <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS, 'ต้องเลือก')}</div>
       <div class="row">${inp('address', 'ที่อยู่')}${inp('contact', 'ติดต่อ')}</div>
+      ${inp('respondent', 'ผู้ถูกร้อง')}
       ${ORG.province ? `<div class="lbl">จังหวัด<div class="seg" data-seg="form-prov" role="group" aria-label="จังหวัด">${[['0', 'นครปฐม'], ['1', 'อื่น']].map(([v, l]) => `<button type="button" data-draft-prov="${v}" aria-pressed="${e.other === (v === '1')}">${l}</button>`).join('')}</div></div>` : ''}
       ${e.other ? inp('province', 'ชื่อจังหวัด') : `<div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'ต้องเลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>`}
       <div class="row">${sel('type', 'ประเภท', TYPES, 'ต้องเลือก')}${sel('subType', 'ประเภทย่อย', subOpts(e.type), 'ไม่ระบุ')}</div>
@@ -832,6 +855,7 @@ function bulkBar() {
   b.innerHTML = `<b><span class="num">${nf(n)}</span> ที่เลือก</b>
     ${S.reg === 'record' ? `<select class="field" data-bulk="state" aria-label="เปลี่ยนสถานะ"><option value="">เปลี่ยนสถานะ…</option>${STATES.map((x) => `<option value="${x}">${x}</option>`).join('')}</select>` : ''}
     <select class="field" data-bulk="officer" aria-label="มอบให้เจ้าหน้าที่"><option value="">มอบให้…</option>${OFFICERS.filter((o) => !S.off.has(o)).map((o) => `<option value="${esc(o)}">${esc(o)} (${nf(ld.get(o) || 0)})</option>`).join('')}</select>
+    <button class="btn" data-act="printpick" title="หนึ่งรายการต่อหน้า">พิมพ์ PDF</button>
     <button class="btn btn-ghost" data-act="unpick">ยกเลิก</button>`
 }
 function toast(t, undoable) {
@@ -1392,6 +1416,8 @@ document.addEventListener('click', (e) => {
   if (a === 'pdfnone') { S.pdf.sel.clear(); return renderPdf() }
   if (a === 'pdfgo') { const per = pdfPerText(), cnt = pdfList().length, n = buildPrint(S.pdf); closePdf()
     return busy('กำลังสร้าง PDF', [['คำนวณสถิติ ' + per, `${nf(cnt)} เรื่อง`, 300], ['จัดหน้า A4', `${n} แผนภูมิ`, 300]], 'พร้อมพิมพ์', 'เลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์').then(() => setTimeout(() => print(), 200)) }
+  if (a === 'printone') return printItems([find(S.open)].filter(Boolean))
+  if (a === 'printpick') return printItems(S.list.filter((r) => S.pick.has(r.keyId)))
   if (a === 'cardback') { S.open = (S.trail || []).pop() || null; if (S.open && !find(S.open)) S.open = null; S.edit = null; if (S.open && S.view === 'ledger') { S.sel = S.list.findIndex((r) => r.keyId === S.open); renderRows() } return renderLayer() }
   if (a === 'back') return travel(HIST, FWD)
   if (a === 'fwd') return travel(FWD, HIST)

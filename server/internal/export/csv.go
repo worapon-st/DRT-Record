@@ -61,11 +61,11 @@ func write(w io.Writer, header []string, rows [][]string) error {
 
 // Records writes complaint records with the sheet's columns, in Thai.
 func Records(w io.Writer, recs []store.Record) error {
-	header := []string{"เลขที่", "วันที่รับเรื่อง", "วันที่ลงรับ", "ช่องทาง", "ผู้ร้อง", "ที่อยู่", "ติดต่อ", "หัวข้อ", "รายละเอียดเรื่อง",
+	header := []string{"เลขที่", "วันที่รับเรื่อง", "วันที่ลงรับ", "ช่องทาง", "ผู้ร้อง", "ที่อยู่", "ติดต่อ", "ผู้ถูกร้อง", "หัวข้อ", "รายละเอียดเรื่อง",
 		"จังหวัด", "อำเภอ", "ตำบล", "ประเภท", "ประเภทย่อย", "สถานะ", "เจ้าหน้าที่ผู้รับผิดชอบ", "หมายเหตุ", "ปักหมุด"}
 	rows := make([][]string, len(recs))
 	for i, r := range recs {
-		rows[i] = []string{r.ID, beDate(r.AcceptDate), beDate(r.ReceiveDate), r.Channel, r.Reporter, r.Address, r.Contact,
+		rows[i] = []string{r.ID, beDate(r.AcceptDate), beDate(r.ReceiveDate), r.Channel, r.Reporter, r.Address, r.Contact, r.Respondent,
 			r.Topic, r.Description, r.Province, r.District, r.SubDistrict, r.Type, r.SubType, r.State, r.Officer, r.Remark, r.Pin}
 	}
 	return write(w, header, rows)

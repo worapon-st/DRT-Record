@@ -75,6 +75,28 @@
 @keyframes copyWash{0%{opacity:.25;clip-path:circle(0 at 50% 50%)}100%{opacity:0;clip-path:circle(80% at 50% 50%)}}
 .su-tok .field.flash{animation:tokFlash .9s var(--ease)}
 @keyframes tokFlash{0%{border-color:var(--ink-2);box-shadow:0 0 0 4px var(--ink-4)}100%{box-shadow:0 0 0 0 transparent}}
+#print{display:none}
+@page{size:A4 portrait;margin:12mm}
+@media print{body > *:not(#print){display:none!important}#print{display:block;color:#0b1220;background:#fff}body{background:#fff}#print,#print *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+/* printing items (the card's พิมพ์, the ledger's selection): one page each */
+@media print{
+  .pitem{break-after:page;page-break-after:always;font-family:Sarabun,sans-serif;color:#0b1220}
+  .pitem:last-child{break-after:auto;page-break-after:auto}
+  .pi-h{display:flex;align-items:center;gap:12px;border-bottom:1px solid #d0d5dd;padding-bottom:10px;margin-bottom:14px}
+  .pi-h img{width:56px;height:56px;object-fit:contain}
+  .pi-h div{display:grid;gap:2px;flex:1}
+  .pi-h b{font-size:16px}
+  .pi-h span{font-size:13px;color:#4b5565}
+  .pi-h .when{margin:0;font-size:11px;color:#4b5565;align-self:flex-start;white-space:nowrap}
+  .pitem h1{font-size:18px;margin:0 0 12px}
+  .pi-t{width:100%;border-collapse:collapse;font-size:13px}
+  .pi-t th,.pi-t td{border:1px solid #d0d5dd;padding:7px 10px;text-align:left;vertical-align:top}
+  .pi-t th{width:28%;background:#f4f5f7;font-weight:600;color:#344054}
+  .pi-t td{white-space:pre-wrap;word-break:break-word}
+  .pi-t tr{break-inside:avoid}
+}
+/* the form's two-up rows: both boxes on one line even when one has a hint under it */
+.form label,.form .lbl{align-content:start}
 /* the add form's register switch: full width, one third each */
 .regsw .seg{display:flex;width:100%}
 .regsw .seg button{flex:1}
@@ -809,6 +831,7 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 <div id="modal"></div>
 <div id="layer"></div>
 <div id="formL"></div>
+<div id="print" aria-hidden="true"></div>
 <div id="busy"></div>
 <div class="tip" id="tip"></div>
 
@@ -881,12 +904,14 @@ function mock(org) {
       const type = wpick(TYPES, TW[y]), sub = pick(SUBT[type])
       sd = wpick(SUBS[district], SUBW[district])
       const province = M.other && rnd() < M.other ? pick(PROVS) : ''
+      // สคบ.: a made-up business complained about (ศูนย์ดำรงธรรม's mock stays as it was)
+      const respondent = M.other ? pick(['ร้านสมมติโฟน', 'ร้านค้าออนไลน์ตัวอย่าง', 'หจก. ช่างสมมติ', 'บริษัท ตัวอย่างเรสซิเดนซ์ จำกัด', 'ฟิตเนสสมมติ', 'ทัวร์ตัวอย่าง', 'รถเช่าตัวอย่าง', 'โรงงานขนมสมมติ']) : ''
       if (province) { district = ''; sd = '' }
       const where = province ? `จ.${province}` : `ต.${sd}`
       const age = days(iso(d)), pc = y < 2026 ? .93 : Math.min(.8, age / 380)
       const state = rnd() < pc ? 'ยุติ' : (rnd() < (age > 20 ? .78 : .35) ? 'ระหว่างดำเนินการ' : 'รอรับเรื่อง')
       REC.push({ keyId: `R${y}${String(i + 1).padStart(4, '0')}`, id: `${String(i + 1).padStart(4, '0')}/${y + 543}`, acceptDate: iso(d), channel: wpick(CHANNELS, M.cw),
-        reporter: `${pick(FN)} ${pick(LN)}`, district, subDistrict: sd, province, type, subType: sub, state, officer: pick(OFFICERS),
+        reporter: `${pick(FN)} ${pick(LN)}`, district, subDistrict: sd, province, respondent, type, subType: sub, state, officer: pick(OFFICERS),
         topic: `${sub} หมู่ ${1 + Math.floor(rnd() * 12)} ${where}`, description: `ผู้ร้องแจ้งปัญหา${sub}ในพื้นที่ ${province ? where : `ต.${sd} อ.${district}`} ขอให้หน่วยงานที่เกี่ยวข้องตรวจสอบและแก้ไข`,
         address: `หมู่ ${1 + Math.floor(rnd() * 12)} ${province ? where : `ต.${sd} อ.${district}`}`, contact: '—', remark: '', rev: 1 })
     })
@@ -1478,7 +1503,7 @@ function renderLayer() {
       ${done ? '' : `<div><p class="sec">อายุเรื่อง <span class="num" style="color:${late ? 'var(--late)' : 'var(--fg)'}">${a} วัน</span></p>
         <div class="track ${late ? 'late' : ''}"><i style="width:${(a / span) * 100}%"></i><span class="m30" style="left:${(LATE / span) * 100}%"></span></div>
         <div class="track-l"><span>รับ ${fmt(r.acceptDate)}</span><span>${LATE} วัน</span><span>วันนี้</span></div></div>`}
-      ${metaCells([[['เลขที่', `<span class="num">${esc(r.id || 'รอเลขรับ')}</span>`], ['วันที่รับ', fmt(r.acceptDate)]], [['ผู้ร้อง', esc(r.reporter)], ['ช่องทาง', esc(r.channel)]], [['ที่อยู่', esc(r.address)], ['ติดต่อ', esc(r.contact)]],
+      ${metaCells([[['เลขที่', `<span class="num">${esc(r.id || 'รอเลขรับ')}</span>`], ['วันที่รับ', fmt(r.acceptDate)]], [['ผู้ร้อง', esc(r.reporter)], ['ช่องทาง', esc(r.channel)]], [['ที่อยู่', esc(r.address)], ['ติดต่อ', esc(r.contact)]], [['ผู้ถูกร้อง', esc(r.respondent)]],
         r.province ? [['จังหวัด', esc(r.province)]] : [['อำเภอ', esc(r.district)], ['ตำบล', esc(r.subDistrict)]], [['ประเภท', r.type ? `<span class="tdot" style="background:${TC[r.type]}"></span>${esc(r.type)}` : ''], ['ประเภทย่อย', esc(r.subType)]], [['เจ้าหน้าที่', esc(r.officer)], ['สถานะ', esc(r.state)]], ...(r.remark ? [[['หมายเหตุ', esc(r.remark)]]] : [])])}
       ${near.length ? `<div class="near"><p class="sec">ต.${esc(r.subDistrict)} ปี ${be(yr)} <b class="num">${nf(near.length)}</b> เรื่อง · ประเภทเดียวกัน <b class="num">${nf(near.filter((x) => x.type === r.type).length)}</b></p>
         <div class="mbars">${mc.map((c, i) => `<i class="${i === mo ? 'me' : ''} ${c ? '' : 'z'}" style="--h:${c ? Math.max(10, (c / mmx) * 100) : 0}%;--i:${i}" title="${MON[i]} · ${nf(c)} เรื่อง"></i>`).join('')}</div>
@@ -1496,7 +1521,7 @@ function renderLayer() {
   const hadDlg = !!L.querySelector('.dlg')
   L.innerHTML = `<div class="scrim" data-act="close" style="${had ? 'animation:none' : ''}"></div>
     <aside class="sheet" style="${had ? 'animation:none' : ''}" role="dialog" aria-label="รายละเอียด">
-      <div class="sh-h">${S.trail?.length ? `<button class="btn btn-ghost cardback" data-act="cardback" title="กลับไปรายการก่อนหน้า">‹ ${esc(find(S.trail.at(-1))?.id || 'กลับ')}</button>` : ''}<b>${title}</b><span class="spacer"></span>${S.open ? `<button class="btn btn-ghost ${r.pin ? 'pin-on' : ''}" data-pin="${r.keyId}">${PIN}${r.pin ? 'ปักหมุดอยู่' : 'ปักหมุด'}</button>` : ''}<button class="btn btn-ghost" data-act="close" title="ปิด (Esc)">ปิด</button></div>
+      <div class="sh-h">${S.trail?.length ? `<button class="btn btn-ghost cardback" data-act="cardback" title="กลับไปรายการก่อนหน้า">‹ ${esc(find(S.trail.at(-1))?.id || 'กลับ')}</button>` : ''}<b>${title}</b><span class="spacer"></span><button class="btn btn-ghost" data-act="printone" title="พิมพ์ หรือบันทึกเป็น PDF">พิมพ์</button>${S.open ? `<button class="btn btn-ghost ${r.pin ? 'pin-on' : ''}" data-pin="${r.keyId}">${PIN}${r.pin ? 'ปักหมุดอยู่' : 'ปักหมุด'}</button>` : ''}<button class="btn btn-ghost" data-act="close" title="ปิด (Esc)">ปิด</button></div>
       <div class="sh-b ${same ? '' : 'fresh'}" data-who="${esc(who)}">${body}</div><div class="sh-f">${foot}</div></aside>
     ${S.dlg ? dialogHTML(hadDlg) : ''}`
   L.querySelector('.sh-b').scrollTop = keepScroll
@@ -1552,9 +1577,31 @@ function connTabs(act) {
   return `<div class="ctabs"><div class="seg" data-seg="ctab" role="tablist" aria-label="การเชื่อมต่อ">${CTABS.map(([k, l]) => `<button role="tab" data-ctab="${k}" aria-pressed="${k === on}" aria-selected="${k === on}">${l}</button>`).join('')}</div>
     ${CTABS.map(([k, , p, b]) => `<div class="ctpane" data-pane="${k}" role="tabpanel"${k === on ? '' : ' hidden'}><p>${p} <a href="#s-help">ดูขั้นตอน</a></p><button class="btn${k === 'test' ? ' btn-p' : ''}" data-act="${act(k)}">${b}</button></div>`).join('')}</div>`
 }
+/* ================= printing items: one A4 page each, fields in the form's order ================= */
+const REGNAME = { record: 'เรื่องร้องเรียน', report: 'หนังสือรายงานผล', 'extra-doc': 'หนังสือเข้าอื่น' }
+const itemReg = (r) => ('state' in r ? 'record' : DOCS.report.includes(r) ? 'report' : 'extra-doc')
+function itemRows(r) {
+  const rg = itemReg(r), d = (v) => (v ? fmt(v) : '')
+  return rg === 'record'
+    ? [['เลขที่', r.id || 'รอเลขรับ'], ['วันที่รับ', d(r.acceptDate)], ['หัวข้อ', r.topic], ['รายละเอียด', r.description], ['ผู้ร้อง', r.reporter], ['ช่องทาง', r.channel],
+      ['ที่อยู่', r.address], ['ติดต่อ', r.contact], ['ผู้ถูกร้อง', r.respondent], ...(r.province ? [['จังหวัด', r.province]] : [['อำเภอ', r.district], ['ตำบล', r.subDistrict]]),
+      ['ประเภท', r.type], ['ประเภทย่อย', r.subType], ['เจ้าหน้าที่', r.officer], ['สถานะ', r.state], ['หมายเหตุ', r.remark]]
+    : [['เลขที่', r.id || 'รอเลขรับ'], ['วันที่รับ', d(r.acceptDate)], ['หัวข้อ', r.topic], ['ผู้ส่ง', r.sender], ['หนังสือที่', r.bookNumber], ['ลงวันที่', d(r.bookDate)],
+      [rg === 'report' ? 'ตอบเรื่องเลขที่' : 'สิ่งที่ส่งมาด้วย', r.ref], ['รายละเอียด', r.description], ['เจ้าหน้าที่', r.officer]]
+}
+// draws the items into #print (logo and organization on top of each page) and opens the print dialog
+function printItems(items) {
+  if (!items.length) return
+  const now = new Date(), when = `${now.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })} ${now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.`
+  $('print').innerHTML = items.map((r) => `<article class="pitem"><header class="pi-h"><img src="${ORG.logo}" alt=""><div><b>${esc(ORG.name)}</b><span>${REGNAME[itemReg(r)]}</span></div><p class="when">พิมพ์ ${when}</p></header>
+    <h1>${esc(r.topic || '-')}</h1><table class="pi-t">${itemRows(r).map(([k, v]) => `<tr><th>${k}</th><td>${v ? esc(v) : '-'}</td></tr>`).join('')}</table></article>`).join('')
+  toast(`พิมพ์ ${nf(items.length)} รายการ · เลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์`)
+  const imgs = [...$('print').querySelectorAll('img')]
+  Promise.all(imgs.map((i) => (i.complete ? 0 : new Promise((ok) => { i.onload = i.onerror = ok })))).then(() => setTimeout(() => print(), 150))
+}
 // a blank item for the add form; switching register there keeps the date, topic and detail
 function draftFor(rg, keep = {}) {
-  return rg === 'record' ? { topic: '', description: '', reporter: '', channel: '', district: '', subDistrict: '', province: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
+  return rg === 'record' ? { topic: '', description: '', reporter: '', channel: '', district: '', subDistrict: '', province: '', respondent: '', type: '', subType: '', acceptDate: iso(TODAY), officer: '', state: STATES.includes(WAIT) ? WAIT : STATES[0] || '', ...keep }
     : { register: rg, topic: '', description: '', sender: '', bookNumber: '', bookDate: '', ref: '', acceptDate: iso(TODAY), officer: '', ...keep }
 }
 function renderForm() {
@@ -1587,6 +1634,7 @@ function renderForm() {
       <label>รายละเอียด<textarea class="field" rows="4" data-draft="description">${esc(e.description)}</textarea></label>
       <div class="lbl">ผู้ร้อง<div class="seg" data-seg="form-anon" role="group" aria-label="ผู้ร้อง">${[['0', 'ระบุชื่อ'], ['1', ANON]].map(([v, l]) => `<button type="button" data-draft-anon="${v}" aria-pressed="${e.anon === (v === '1')}">${l}</button>`).join('')}</div></div>
       <div class="row">${e.anon ? `<label>ชื่อผู้ร้อง<input class="field" value="${ANON}" disabled></label>` : inp('reporter', 'ชื่อผู้ร้อง')}${sel('channel', 'ช่องทาง', CHANNELS, 'ต้องเลือก')}</div>
+      ${inp('respondent', 'ผู้ถูกร้อง')}
       ${ORG.province ? `<div class="lbl">จังหวัด<div class="seg" data-seg="form-prov" role="group" aria-label="จังหวัด">${[['0', 'นครปฐม'], ['1', 'อื่น']].map(([v, l]) => `<button type="button" data-draft-prov="${v}" aria-pressed="${e.other === (v === '1')}">${l}</button>`).join('')}</div></div>` : ''}
       ${e.other ? inp('province', 'ชื่อจังหวัด') : `<div class="row">${sel('district', 'อำเภอ', DISTRICTS, 'ต้องเลือก')}${sel('subDistrict', 'ตำบล', SUBS[e.district] || [], e.district ? 'ไม่ระบุ' : 'เลือกอำเภอก่อน')}</div>`}
       <div class="row">${sel('type', 'ประเภท', TYPES, 'ต้องเลือก')}${sel('subType', 'ประเภทย่อย', SUBT[e.type] || [], 'ไม่ระบุ')}</div>
@@ -1621,6 +1669,7 @@ function bulkBar() {
   b.innerHTML = `<b><span class="num">${nf(n)}</span> ที่เลือก</b>
     ${S.reg === 'record' ? `<select class="field" data-bulk="state" aria-label="เปลี่ยนสถานะ"><option value="">เปลี่ยนสถานะ…</option>${STATES.map((x) => `<option value="${x}">${x}</option>`).join('')}</select>` : ''}
     <select class="field" data-bulk="officer" aria-label="มอบให้เจ้าหน้าที่"><option value="">มอบให้…</option>${OFFICERS.filter((o) => !S.off.has(o)).map((o) => `<option value="${esc(o)}">${esc(o)} (${nf(ld.get(o) || 0)})</option>`).join('')}</select>
+    <button class="btn" data-act="printpick" title="หนึ่งรายการต่อหน้า">พิมพ์ PDF</button>
     <button class="btn btn-ghost" data-act="unpick">ยกเลิก</button>`
 }
 function toast(t, undoable) {
@@ -2068,6 +2117,8 @@ document.addEventListener('click', (e) => {
   if (a === 'pdfall') { PDF_PARTS.forEach(([id]) => S.pdf.sel.add(id)); return renderPdf() }
   if (a === 'pdfnone') { S.pdf.sel.clear(); return renderPdf() }
   if (a === 'pdfgo') { const n = S.pdf.sel.size, per = pdfPerText(), cnt = pdfList().length; closePdf(); return busy('กำลังสร้าง PDF', [['คำนวณสถิติ ' + per, `${nf(cnt)} เรื่อง`, 600], ['จัดหน้า A4', `${n} แผนภูมิ`, 700]], 'พร้อมพิมพ์', 'เปิดหน้าต่างพิมพ์แล้ว') }
+  if (a === 'printone') return printItems([find(S.open)].filter(Boolean))
+  if (a === 'printpick') return printItems(S.list.filter((r) => S.pick.has(r.keyId)))
   if (a === 'cardback') { S.open = (S.trail || []).pop() || null; if (S.open && !find(S.open)) S.open = null; S.edit = null; if (S.open && S.view === 'ledger') { S.sel = S.list.findIndex((r) => r.keyId === S.open); renderRows() } return renderLayer() }
   if (a === 'back') return travel(HIST, FWD)
   if (a === 'fwd') return travel(FWD, HIST)

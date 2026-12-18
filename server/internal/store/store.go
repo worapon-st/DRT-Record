@@ -115,6 +115,8 @@ var migrations = []string{
 	// 6: จังหวัด on records (sheet column AH), for offices that take complaints from other
 	// provinces; blank means the home province.
 	`ALTER TABLE records ADD COLUMN province TEXT;`,
+	// 7: ผู้ถูกร้อง, the person or business complained about (sheet column AI).
+	`ALTER TABLE records ADD COLUMN respondent TEXT;`,
 }
 
 // Open opens (and migrates) the SQLite database at path.

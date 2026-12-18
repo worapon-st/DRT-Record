@@ -24,6 +24,7 @@ const (
 	colWriter   = 31 // AF: "<device>:<outbox id>" of the last app write, for crash recovery
 	colSubDist  = 32 // AG: ตำบล, added by the app (the record register's first extra column)
 	colProvince = 33 // AH: จังหวัด, the second extra column
+	colRespond  = 34 // AI: ผู้ถูกร้อง, the third
 	lockTab     = "_sync_lock"
 )
 
@@ -157,7 +158,7 @@ func fromRow(row []any) (r store.Record, unparsed bool) {
 	r.State, r.Officer, r.Remark, r.Pin, r.Topic = s(13), s(14), s(15), s(16), s(17)
 	r.Rev = num(cell(row, colRev))
 	r.DeletedAt = s(colDeleted)
-	r.SubDistrict, r.Province = s(colSubDist), s(colProvince)
+	r.SubDistrict, r.Province, r.Respondent = s(colSubDist), s(colProvince), s(colRespond)
 	return r, unparsed
 }
 

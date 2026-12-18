@@ -59,7 +59,7 @@ func main() {
 		r.GET("/health", func(c *gin.Context) { c.JSON(http.StatusOK, gin.H{"ok": true}) })
 		sy := syncer.New(db)
 		if fakes != nil {
-			fakes.attach(sy)
+			fakes.attach(sy, org)
 		}
 		api.Register(r, db, sy.Kick) // every local write asks for a push straight away
 		api.RegisterSync(r, sy)
