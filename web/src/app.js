@@ -1718,6 +1718,8 @@ async function suConnect(sure) {
   SU.busy = true
   const btn = document.querySelector('[data-su=connect]'); btn.disabled = true
   const ul = $('su-checks'); ul.innerHTML = ''
+  // in a short window the newest check (or its error) stays in view
+  const seen = new MutationObserver(() => ul.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'instant' })); seen.observe(ul, { childList: true })
   const check = async (l, fn) => {
     const li = document.createElement('li'); li.innerHTML = `<span class="sp"></span>${l}<b></b>`; ul.append(li)
     try { const ok = await fn(); li.classList.add('ok'); li.querySelector('b').textContent = ok }

@@ -895,3 +895,15 @@ tbody tr:hover .stq .car,.stq:focus-visible .car{opacity:1;transform:none}
 .dbe::after{content:attr(data-t);position:absolute;left:11px;top:50%;transform:translateY(-50%);pointer-events:none;font-variant-numeric:tabular-nums;font-size:14px;color:var(--fg)}
 .dbe[data-t=""]::after{content:"วว/ดด/ปปปป";color:var(--t3)}
 .dbe:has(>input:disabled)::after{color:var(--t3)}
+
+/* ---- the setup screen scrolls when the window is shorter than its card ---- */
+#setup{overflow:hidden auto;overscroll-behavior:contain;grid-template-columns:minmax(0,1fr)}
+html:has(#setup:not([hidden])){overflow:hidden}
+.su-warn,.su-checks li{scroll-margin:24px}
+@media (max-height:760px){.su-card{padding-top:24px;gap:12px}.su-logo{height:60px}}
+@media (max-width:560px){.su-card{padding-left:20px;padding-right:20px}.su-tok{flex-wrap:wrap}.su-tok .field{flex-basis:100%}}
+/* the header fits a narrow window instead of pushing the page sideways */
+@media (max-width:760px){.top{gap:8px;padding:0 12px}.top .tabs button{padding-left:9px;padding-right:9px}}
+@media (max-width:600px){.top .ur{display:none}}
+.set{grid-template-columns:200px minmax(0,1fr)}
+@media (max-width:760px){.set{grid-template-columns:112px minmax(0,1fr);gap:14px}main{padding:16px;overflow-x:clip}.head .seg button{padding-left:8px;padding-right:8px}}
