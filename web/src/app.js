@@ -42,10 +42,10 @@ function derive() {
   for (const d of DISTRICTS) { const l = LOOK.filter((x) => x.kind === 'SubDistrict' && x.parent === d).map((x) => x.value); SUBS[d] = l.length ? l : (GEO.seeds[d] || []).map(([t]) => t) }
   fill(TYPES, uniq([...lk('Type'), ...REC.map((r) => r.type)]))
   clear(TC); TYPES.forEach((t, i) => (TC[t] = hex(SET.typeStyles?.[t]?.color) || TCOLS[ORG.id][i % TCOLS[ORG.id].length]))
-  // a sub-type sits under its type: the type saved on this device, else the pairs the records use
+  // a sub-type sits under its type: the one the shared list gives it, and any type the records use it with
   clear(SUBT)
-  const subs = uniq([...lk('SubType'), ...REC.map((r) => r.subType)]), pairs = new Set(REC.filter((r) => r.type && r.subType).map((r) => r.type + '|' + r.subType))
-  for (const t of TYPES) SUBT[t] = subs.filter((x) => SET.subTypeStyles?.[x]?.parent === t || pairs.has(t + '|' + x))
+  const subs = uniq([...lk('SubType'), ...REC.map((r) => r.subType)]), par = subPars(), pairs = new Set(REC.filter((r) => r.type && r.subType).map((r) => r.type + '|' + r.subType))
+  for (const t of TYPES) SUBT[t] = subs.filter((x) => par[x] === t || pairs.has(t + '|' + x))
   const free = subs.filter((x) => !TYPES.some((t) => SUBT[t].includes(x)))
   if (free.length) SUBT[''] = free
   fill(CHANNELS, uniq([...lk('Channel'), ...REC.map((r) => r.channel)]))
@@ -91,7 +91,9 @@ const restore = (keyId, rg, rev) => send('POST', `${base(rg)}/${enc(keyId)}/rest
 const firstOfficer = () => OFFICERS.find((o) => !S.off.has(o)) || OFFICERS[0] || ''
 const undoOfficer = (r) => (r.officer && (!OFFICERS.length || OFFICERS.includes(r.officer)) ? r.officer : OFFICERS[0] || r.officer)
 async function saveSet(patch) { SET = await send('PUT', '/settings', { ...SET, ...patch }); derive() }
-async function putList(kind, values) { await send('PUT', `/lookups/${kind}`, { values }); LOOK = await api('/lookups'); derive() }
+// each sub-type's type, as the shared list has it
+const subPars = () => Object.fromEntries(LOOK.filter((l) => l.kind === 'SubType').map((l) => [l.value, l.parent || '']))
+async function putList(kind, values, parents) { await send('PUT', `/lookups/${kind}`, { values, parents }); LOOK = await api('/lookups'); derive() }
 // a write reaches the sheet about a second later (the server's own push); wait for it, briefly
 async function waitPushed(ms = 12000) {
   const t0 = Date.now(), nap = (n) => new Promise((r) => setTimeout(r, n))
@@ -138,10 +140,13 @@ const tint = (hex, a) => `color-mix(in srgb, ${hex} ${Math.round(8 + a * 92)}%, 
 
 const S = { view: 'overview', year: String(TODAY.getFullYear()), district: '', reg: 'record', q: '', st: '', sort: 'acceptDate', desc: true, limit: 60, sel: -1, open: null, edit: null, dlg: null,
   newCol: { type: '#b5835a', sub: '#c0567a' }, ren: null, tot: 'bar', pick: new Set(), range: null, mapLevel: 'sub', mapType: '', bars: 'month', pdf: null, off: new Set(), pull: 1, upd: null, last: { year: String(TODAY.getFullYear()), district: 'เมืองนครปฐม' },
-  f: { type: [], state: [], channel: [], officer: [], sender: [] } }
-const FACETS = { type: ['ประเภท', () => TYPES], state: ['สถานะ', () => STATES], channel: ['ช่องทาง', () => CHANNELS], officer: ['เจ้าหน้าที่', () => OFFICERS], sender: ['ผู้ส่ง', () => SENDERS] }
-const facetsHere = () => (S.view === 'ledger' && S.reg !== 'record' ? ['sender', 'officer'] : ['type', 'state', 'channel', 'officer'])
-const passF = (r) => Object.entries(S.f).every(([k, v]) => !v.length || !(k in r) || v.includes(r[k]))
+  exp: new Set(), f: { type: [], subType: [], state: [], channel: [], officer: [], sender: [] } }
+const FACETS = { type: ['ประเภท', () => TYPES], subType: ['ประเภทย่อย', () => [...new Set(S.f.type.flatMap((t) => SUBT[t] || []))]], state: ['สถานะ', () => STATES], channel: ['ช่องทาง', () => CHANNELS], officer: ['เจ้าหน้าที่', () => OFFICERS], sender: ['ผู้ส่ง', () => SENDERS] }
+const facetsHere = () => (S.view === 'ledger' && S.reg !== 'record' ? ['sender', 'officer'] : ['type', 'subType', 'state', 'channel', 'officer'])
+// the sub-types offered are those of the picked types; a picked type with none of its sub-types picked counts whole
+const passSub = (r, v) => v.includes(r.subType) || !(SUBT[r.type] || []).some((x) => v.includes(x))
+const passF = (r) => Object.entries(S.f).every(([k, v]) => !v.length || !(k in r) || (k === 'subType' ? passSub(r, v) : v.includes(r[k])))
+const pruneSub = () => { const ok = FACETS.subType[1](); S.f.subType = S.f.subType.filter((x) => ok.includes(x)) }
 const fCount = () => facetsHere().reduce((n, k) => n + S.f[k].length, 0)
 
 /* ---- segmented switches: one sliding thumb, remembered across redraws ---- */
@@ -293,7 +298,7 @@ function overviewBody() {
   const types = TYPES.map((t) => { const c = cur.filter((r) => r.type === t).length, p = prev.filter((r) => r.type === t).length; return { t, c, p, ch: all || !p ? null : Math.round(((c - p) / p) * 100) } }).filter((x) => x.c).sort((a, b) => b.c - a.c)
   const tmax = Math.max(1, ...types.map((x) => x.c))
   const areas = S.district ? SUBS[S.district] : DISTRICTS, areaOf = (r) => (S.district ? r.subDistrict : r.district)
-  const dist = areas.map((n) => { const l = cur.filter((r) => areaOf(r) === n); return { n, all: l.length, s: st3(l), late: l.filter(isLate).length } }).filter((x) => x.all).sort((a, b) => b.all - a.all).slice(0, 8)
+  const dist = areas.map((n) => { const l = cur.filter((r) => areaOf(r) === n); return { n, all: l.length, s: st3(l), late: l.filter(isLate).length } }).filter((x) => x.all).sort((a, b) => b.all - a.all), distTop = firstN('o:dist', dist, 8)
   const dmax = Math.max(1, ...dist.map((x) => x.all))
   const oldest = cur.filter((r) => r.state !== 'ยุติ').sort((a, b) => a.acceptDate.localeCompare(b.acceptDate)).slice(0, 6)
   const rising = types.filter((x) => x.p >= 10 && x.ch !== null).sort((a, b) => b.ch - a.ch)[0]
@@ -329,20 +334,23 @@ function overviewBody() {
     </section>
     <section class="card">
       <div class="card-h"><h2>ประเภทเรื่อง</h2><span>${all ? 'สัดส่วน' : 'เทียบปีก่อน'}</span></div>
-      <ol class="rank">${types.slice(0, 8).map((x, i) => `<li data-flip="t:${esc(x.t)}"><span class="nm"><span class="sw" style="background:${TC[x.t]}"></span>${esc(x.t)}</span><b>${odo(x.c, 't:' + x.t)}</b>
+      <ol class="rank">${firstN('o:types', types, 8).map((x, i) => `<li data-flip="t:${esc(x.t)}"><span class="nm"><span class="sw" style="background:${TC[x.t]}"></span>${esc(x.t)}</span><b>${odo(x.c, 't:' + x.t)}</b>
         <span class="chg ${x.ch > 0 ? 'up' : x.ch < 0 ? 'down' : ''}">${x.ch === null ? (all ? `${pct(x.c, cur.length)}%` : '—') : `${x.ch > 0 ? '+' : ''}${x.ch}%`}</span>
         <span class="bar"><i data-k="t:${esc(x.t)}" style="--i:${i};width:${(x.c / tmax) * 100}%;background:${TC[x.t]}"></i></span></li>`).join('')}</ol>
+      ${moreBtn('o:types', types.length - 8)}
     </section>
   </div>
   <div class="grid g-3">
     <section class="card">
       <div class="card-h"><h2>${S.district ? 'รายตำบล' : 'รายอำเภอ'}</h2><span>ยุติแล้ว</span></div>
-      <ol class="rank">${dist.map((x, i) => `<li data-flip="d:${esc(x.n)}" ${S.district ? '' : `data-go-area="${esc(x.n)}"`}><span class="nm">${esc(x.n)}</span><b>${odo(x.all, 'd:' + x.n)}</b><span class="chg">${pct(x.s[0], x.all)}%</span>
+      <ol class="rank">${distTop.map((x, i) => `<li data-flip="d:${esc(x.n)}" ${S.district ? '' : `data-go-area="${esc(x.n)}"`}><span class="nm">${esc(x.n)}</span><b>${odo(x.all, 'd:' + x.n)}</b><span class="chg">${pct(x.s[0], x.all)}%</span>
         <span class="bar" data-k="d:${esc(x.n)}" style="width:${(x.all / dmax) * 100}%"><i data-k="d:${esc(x.n)}c" style="--i:${i};flex-grow:${x.s[0]};background:var(--done)"></i><i data-k="d:${esc(x.n)}p" style="--i:${i};flex-grow:${x.s[1]};background:var(--prog)"></i><i data-k="d:${esc(x.n)}w" style="--i:${i};flex-grow:${x.s[2]};background:var(--wait)"></i></span></li>`).join('')}</ol>
+      ${moreBtn('o:dist', dist.length - distTop.length)}
     </section>
     <section class="card">
       <div class="card-h"><h2>ประเภท × อำเภอ</h2>${densLegend(cur)}</div>
-      ${heatHTML(cur, 7)}
+      ${heatHTML(cur, full('o:heat') ? 99 : 7)}
+      ${moreBtn('o:heat', types.length - 7)}
     </section>
     <section class="card">
       <div class="card-h"><h2>ค้างนานที่สุด</h2><span>วัน</span></div>
@@ -410,20 +418,24 @@ function counts(list, key) {
 }
 // [key, title, what a click on a row does, how many rows]
 const TOT = [['types', 'ตามประเภท', 'type'], ['subTypes', 'ตามประเภทย่อย', 'q', 10], ['districts', 'ตามอำเภอ', 'district'], ['subDistricts', 'ตามตำบล', 'sub', 10], ['channels', 'ตามช่องทาง', 'channel'], ['states', 'ตามสถานะ', 'state'], ['officers', 'ตามเจ้าหน้าที่', 'officer']]
+// a shortened list ends in a button that opens the whole of it (S.exp); the PDF always prints it whole
+const full = (k) => !!PRINT || S.exp.has(k)
+const moreBtn = (k, n) => S.exp.has(k) ? `<button class="more" data-more="${k}" aria-expanded="true">ย่อรายการ</button>` : n > 0 ? `<button class="more" data-more="${k}" aria-expanded="false">ดูทั้งหมด (อีก ${nf(n)} รายการ)</button>` : ''
+const firstN = (k, l, n) => (full(k) ? l : l.slice(0, n))
 function totBlock(list, [key, title, act, limit]) {
-  const all = counts(list, key), only = PRINT?.[key], rows = only ? all.filter((r) => only.has(r.name)) : limit ? all.slice(0, limit) : all, max = Math.max(1, ...rows.map((r) => r.count)), rest = all.slice(rows.length)
-  return `<section class="card" data-part="t:${key}"><div class="card-h"><h2>${title}</h2><span>${nf(all.length)} รายการ</span></div><ol class="rank">${rows.map((r, i) => {
+  const all = counts(list, key), only = PRINT?.[key], rows = only ? all.filter((r) => only.has(r.name)) : firstN('t:' + key, all, limit), max = Math.max(1, ...rows.map((r) => r.count)), rest = all.slice(rows.length)
+  return `<section class="card ${S.exp.has('t:' + key) ? 'wide' : ''}" data-part="t:${key}"><div class="card-h"><h2>${title}</h2><span>${nf(all.length)} รายการ</span></div><ol class="rank">${rows.map((r, i) => {
     const color = key === 'types' ? TC[r.name] : key === 'states' ? SC[r.name][0] : 'var(--ink-2)'
     const name = shown(key, r.name), k = `${key}:${esc(r.name)}`
     const click = act === 'district' ? `data-go-area="${esc(r.name)}"` : act === 'sub' ? `data-subq="${esc(r.name.split(' · ')[0])}"` : act === 'q' ? `data-subq="${esc(r.name)}"`
       : `data-pickf="${act}" data-fv="${esc(r.name)}" aria-current="${S.f[act].includes(r.name)}"`
     return `<li data-flip="${k}" ${click} data-tip="${esc(name)} · <b>${nf(r.count)}</b> เรื่อง"><span class="nm">${key === 'types' || key === 'states' ? `<span class="sw" style="background:${color}"></span>` : ''}${esc(name)}</span><b>${odo(r.count, k)}</b><span class="chg">${pct(r.count, list.length)}%</span>
       <span class="bar" data-k="${k}" style="width:${(r.count / max) * 100}%"><i data-k="${k}c" style="--i:${i};flex-grow:1;background:${color}"></i></span></li>` }).join('')}</ol>
-    ${rest.length && !only ? `<p class="more">และอีก ${nf(rest.length)} รายการ รวม ${nf(rest.reduce((n, r) => n + r.count, 0))} เรื่อง</p>` : ''}</section>`
+    ${PRINT ? '' : moreBtn('t:' + key, rest.length)}</section>`
 }
 // the same totals as a donut: the pointed slice pops out and the middle shows its numbers
 function donutBlock(list, [key, title, act, limit]) {
-  const all = counts(list, key), n = Math.min(limit || 8, all.length), rows = all.slice(0, n), rest = all.slice(n), total = list.length || 1
+  const all = counts(list, key), n = full('t:' + key) ? all.length : Math.min(limit || 8, all.length), rows = all.slice(0, n), rest = all.slice(n), total = list.length || 1
   if (rest.length) rows.push({ name: `อื่น ๆ (${nf(rest.length)})`, count: rest.reduce((a, r) => a + r.count, 0), other: true })
   const col = (r, i) => r.other ? 'var(--line2)' : key === 'types' ? TC[r.name] : key === 'states' ? SC[r.name][0] : ramp(.95 - (.78 * i) / Math.max(1, n - 1))
   const P = (r, a) => `${(100 + r * Math.cos(a)).toFixed(2)},${(100 + r * Math.sin(a)).toFixed(2)}`
@@ -435,12 +447,12 @@ function donutBlock(list, [key, title, act, limit]) {
     return { r, i, nm, click, color: col(r, i), mid, d: sweep >= Math.PI * 2 - .001 ? `M${P(80, -Math.PI / 2)} A80,80 0 1 1 ${P(80, Math.PI * 1.5 - .001)} L${P(52, Math.PI * 1.5 - .001)} A52,52 0 1 0 ${P(52, -Math.PI / 2)} Z` : `M${P(80, a0)} A80,80 0 ${big} 1 ${P(80, a1)} L${P(52, a1)} A52,52 0 ${big} 0 ${P(52, a0)} Z` }
   })
   const info = (x) => `data-dn="${esc(x.nm)}" data-dv="${nf(x.r.count)}" data-dp="${pct(x.r.count, total)}%"`
-  return `<section class="card dcard"><div class="card-h"><h2>${title}</h2><span>${nf(all.length)} รายการ</span></div>
+  return `<section class="card dcard ${S.exp.has('t:' + key) ? 'wide' : ''}"><div class="card-h"><h2>${title}</h2><span>${nf(all.length)} รายการ</span></div>
     <div class="donut" data-total="${nf(list.length)}">
       <svg viewBox="0 0 200 200" role="img" aria-label="${esc(title)}">${segs.map((x) => `<path class="dseg" ${x.click} data-dk="${x.i}" ${info(x)} d="${x.d}" style="--i:${x.i};fill:${x.color};--px:${(Math.cos(x.mid) * 7).toFixed(1)}px;--py:${(Math.sin(x.mid) * 7).toFixed(1)}px"/>`).join('')}</svg>
       <div class="dc" aria-live="polite"><b class="num">${nf(list.length)}</b><span>เรื่อง</span></div>
       <ol class="dl">${segs.map((x) => `<li data-dk="${x.i}" ${x.click} ${info(x)}><i style="background:${x.color}"></i><span class="nm">${esc(x.nm)}</span><b class="num">${nf(x.r.count)}</b><span class="pc num">${pct(x.r.count, total)}%</span></li>`).join('')}</ol>
-    </div></section>`
+    </div>${moreBtn('t:' + key, rest.length)}</section>`
 }
 document.addEventListener('mouseover', (e) => {
   const t = e.target.closest?.('.donut [data-dk]'), box = e.target.closest?.('.donut')
@@ -486,7 +498,7 @@ function statsBody(L) {
     : DISTRICTS.map((d) => mapLabel(d, GEO_SHAPES.districts[d], 15, 11, 600)).join('')
   const rows = level === 'district' ? DISTRICTS.map((d) => [d, disC.get(d) || 0, d]) : cells.map((c) => [one ? c.t : `${c.t} · ${c.d}`, val(c), c.d])
   rows.sort((a, b) => b[1] - a[1])
-  const rmax = Math.max(1, rows[0]?.[1] || 0), top = rows.slice(0, 12), tcount = countBy(list, (r) => r.type)
+  const rmax = Math.max(1, rows[0]?.[1] || 0), ranked = rows.filter((r, i) => r[1] || i < 12), top = firstN('map', ranked, 12), tcount = countBy(list, (r) => r.type)
   return `
   <div class="skpis" data-part="kpis">
     ${tile(0, '', 'เรื่องทั้งหมด', tot, 'var(--ink-2)', S.district ? `อ.${esc(S.district)}` : 'ทุกอำเภอ', kbar)}
@@ -511,8 +523,9 @@ function statsBody(L) {
     </section>
     <section class="card">
       <div class="card-h"><h2>${level === 'district' ? 'อำเภอ' : 'ตำบล'}ที่มีเรื่องมากที่สุด</h2><span class="num">${nf(ml.length)} เรื่อง</span></div>
-      <ol class="rank">${top.map(([n, c, d], i) => `<li data-flip="a:${esc(n)}" data-go-area="${esc(d)}" ${one ? `data-sub="${esc(n)}"` : ''}><span class="nm">${esc(n)}</span><b>${odo(c, 'a:' + n)}</b><span class="chg">${pct(c, ml.length)}%</span>
+      <ol class="rank ${S.exp.has('map') ? 'scroll' : ''}">${top.map(([n, c, d], i) => `<li data-flip="a:${esc(n)}" data-go-area="${esc(d)}" ${one ? `data-sub="${esc(n)}"` : ''}><span class="nm">${esc(n)}</span><b>${odo(c, 'a:' + n)}</b><span class="chg">${pct(c, ml.length)}%</span>
         <span class="bar"><i data-k="a:${esc(n)}" style="--i:${i};width:${(c / rmax) * 100}%;background:${shade(.25 + .75 * c / rmax)}"></i></span></li>`).join('')}</ol>
+      ${PRINT ? '' : moreBtn('map', ranked.length - top.length)}
     </section>
   </div>
   <section class="card" style="margin-bottom:12px" data-part="${byYear ? 'year' : 'month'}">
@@ -642,14 +655,19 @@ function rowCells(r) {
 }
 
 /* ================= filter panel ================= */
+function facetHTML(k) {
+  const [label, vals] = FACETS[k], vs = vals(); if (!vs.length) return ''
+  const all = S.view === 'ledger' ? items() : REC, c = countBy(k === 'subType' ? all.filter((r) => S.f.type.includes(r.type)) : all, (r) => r[k])
+  return `<h3>${label}</h3><div class="opts">${vs.map((v) => `<button class="opt" data-f="${k}" data-fv="${esc(v)}" aria-pressed="${S.f[k].includes(v)}">${k === 'type' ? `<span class="sw" style="background:${TC[v]}"></span>` : k === 'state' ? `<span class="sw" style="background:${SC[v][0]}"></span>` : ''}${esc(v)}<b>${nf(c.get(v) || 0)}</b></button>`).join('')}</div>`
+}
+// the open panel's sub-types follow the types picked above them
+function subFacet() { const el = document.querySelector('.pop [data-facet=subType]'); if (el) { const h = facetHTML('subType'); el.innerHTML = h; el.hidden = !h } }
 function openFilter() {
   const P = $('pop')
   if (P.firstChild) return closeFilter()
   const b = $('fbtn').getBoundingClientRect()
-  const base = S.view === 'ledger' ? items() : REC
   P.innerHTML = `<div class="pop" role="dialog" aria-label="ตัวกรอง" style="top:${b.bottom + 8}px;right:${Math.max(12, innerWidth - b.right)}px">
-    ${facetsHere().map((k) => { const [label, vals] = FACETS[k], c = countBy(base, (r) => r[k])
-      return `<div class="facet"><h3>${label}</h3><div class="opts">${vals().map((v) => `<button class="opt" data-f="${k}" data-fv="${esc(v)}" aria-pressed="${S.f[k].includes(v)}">${k === 'type' ? `<span class="sw" style="background:${TC[v]}"></span>` : k === 'state' ? `<span class="sw" style="background:${SC[v][0]}"></span>` : ''}${esc(v)}<b>${nf(c.get(v) || 0)}</b></button>`).join('')}</div></div>` }).join('')}
+    ${facetsHere().map((k) => { const h = facetHTML(k); return `<div class="facet" data-facet="${k}" ${h ? '' : 'hidden'}>${h}</div>` }).join('')}
     <div class="pop-f"><button class="btn btn-ghost" data-act="fclear">${BROOM}ล้างทั้งหมด</button><button class="btn btn-p" data-act="fdone">เสร็จ</button></div></div>`
 }
 function closeFilter() { const p = $('pop').firstChild; if (!p) return; p.classList.add('out'); setTimeout(() => ($('pop').innerHTML = ''), 150) }
@@ -1065,6 +1083,20 @@ const pdfBlocked = () => !S.pdf.sel.size || Object.values(S.pdf.pick).some((p) =
 function openPdf() { const y = S.year || String(TODAY.getFullYear()); S.pdf = { sel: new Set(PDF_PARTS.map((p) => p[0])), pick: {}, per: S.range ? 'range' : 'year', month: y === String(TODAY.getFullYear()) ? iso(TODAY).slice(0, 7) : `${y}-12`, from: S.range?.from || `${y}-01-01`, to: S.range?.to || iso(TODAY) }; renderPdf(true) }
 const pdfPerText = () => { const P = S.pdf; if (P.per === 'month') { const [y, m] = P.month.split('-'); return `${MON[m - 1]} ${be(y)}` } if (P.per === 'range') { const o = S.range; S.range = { from: P.from, to: P.to }; const t = rangeText(); S.range = o; return t } return yearWord() }
 const pdfList = () => { const P = S.pdf, base = REC.filter((r) => (!S.district || r.district === S.district) && passF(r)); return P.per === 'month' ? base.filter((r) => r.acceptDate.startsWith(P.month)) : P.per === 'range' ? base.filter((r) => r.acceptDate >= P.from && r.acceptDate <= P.to) : scope() }
+// a figure too long for one page becomes several, each with its own heading: rankings of 36 rows in two columns, 15 trends
+function pages(el) {
+  const ol = el.querySelector('ol.rank,.trends'), rank = ol?.matches('.rank'), one = rank ? 18 : 15, n = rank ? 36 : 15
+  if (!ol || ol.children.length <= one) return [el]
+  const kids = [...ol.children], count = Math.ceil(kids.length / n)
+  return Array.from({ length: count }, (_, i) => {
+    const c = el.cloneNode(true), o = c.querySelector('ol.rank,.trends'), part = kids.slice(i * n, (i + 1) * n)
+    o.replaceChildren(...part)
+    c.classList.remove('wide'); o.classList.remove('scroll')
+    if (rank) { o.classList.add('long'); o.style.gridTemplateRows = `repeat(${Math.ceil(part.length / 2)},auto)` }
+    if (count > 1) c.querySelector('h2').textContent += ` (${i + 1}/${count})`
+    return c
+  })
+}
 // draws the picked figures into #print, light theme, one figure per block that never splits across pages
 function buildPrint(P) {
   const list = pdfList(), keep = { bars: S.bars, tot: S.tot }
@@ -1080,7 +1112,7 @@ function buildPrint(P) {
   $('print').innerHTML = `<header class="report-h"><div><h1>รายงานสถิติเรื่องร้องเรียน ${pdfPerText()}</h1><p>${esc(ORG.name)} · ${S.district ? 'อ.' + esc(S.district) : 'ทุกอำเภอ'}${fCount() ? ' · ตามตัวกรองที่เลือก' : ''} · ${nf(list.length)} เรื่อง</p></div>
     <p class="when">ออกรายงาน ${now.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}<br>เวลา ${now.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} น.</p></header>`
     // a grid of cards (the map and its ranking) prints card by card, so no block is taller than a page
-    + parts.flatMap((el) => (el.matches('.grid') ? [...el.children] : [el])).map((el) => `<div class="pfig">${el.outerHTML}</div>`).join('')
+    + parts.flatMap((el) => (el.matches('.grid') ? [...el.children] : [el])).flatMap(pages).map((el) => `<div class="pfig">${el.outerHTML}</div>`).join('')
   return parts.length
 }
 function closeModal() { const M = $('modal'); M.querySelectorAll('.scrim,.dlg').forEach((e) => e.classList.add('out')); setTimeout(() => !S.pdf && !S.ren && (M.innerHTML = ''), 200) }
@@ -1149,8 +1181,8 @@ async function addItem(kind) {
   if (!name || taken) { i.classList.remove('bad'); void i.offsetWidth; i.classList.add('bad'); i.focus(); return toast(taken ? `มี "${name}" อยู่แล้ว` : `ใส่ชื่อ${LISTS[kind].unit}`) }
   try {
     if (kind === 'type') await saveSet({ typeStyles: { ...SET.typeStyles, [name]: { color: S.newCol.type, icon: '' } } })
-    if (kind === 'sub') await saveSet({ subTypeStyles: { ...SET.subTypeStyles, [name]: { color: S.newCol.sub, icon: '', parent: par } } })
-    const vals = listNow(kind); if (!vals.includes(name)) await putList(LISTS[kind].kind, [...vals, name])
+    if (kind === 'sub') await saveSet({ subTypeStyles: { ...SET.subTypeStyles, [name]: { color: S.newCol.sub, icon: '' } } })
+    const vals = listNow(kind); if (kind === 'sub' || !vals.includes(name)) await putList(LISTS[kind].kind, [...vals, name], kind === 'sub' ? { [name]: par } : undefined)
   } catch (e) { return toast(errMsg(e)) }
   if (kind === 'type') S.newCol.type = freeCol()
   i.value = ''
@@ -1180,16 +1212,16 @@ function askRename(kind, k, from, to) {
   setTimeout(() => $('modal').querySelector('[data-act=renok]')?.focus(), 50)
 }
 // the server renames the list entry and every item that uses it (each one an edit, so the sheet follows);
-// this device's colour, a sub-type's type and the switched-off officers follow the new name here
+// this device's colour and the switched-off officers follow the new name here
 async function applyRename(kind, k, from, to) {
   await send('POST', `/lookups/${LISTS[kind].kind}/rename`, { from, to, type: kind === 'sub' ? k.split('|')[0] : '' })
   const ts = { ...SET.typeStyles }, ss = { ...SET.subTypeStyles }, off = [...S.off]
   if (kind === 'type') {
     if (ts[from]) { ts[to] = ts[from]; delete ts[from] }
-    for (const x in ss) if (ss[x].parent === from) ss[x] = { ...ss[x], parent: to }
     S.f.type = S.f.type.map((v) => (v === from ? to : v)); if (S.mapType === from) S.mapType = to
   } else if (kind === 'sub') {
     if (ss[from]) { ss[to] = ss[from]; delete ss[from] }
+    S.f.subType = S.f.subType.map((v) => (v === from ? to : v))
   } else if (kind === 'chan') {
     S.f.channel = S.f.channel.map((v) => (v === from ? to : v))
   } else {
@@ -1200,8 +1232,8 @@ async function applyRename(kind, k, from, to) {
 }
 async function setColour(kind, k, c) {
   if (kind === 'type') return saveSet({ typeStyles: { ...SET.typeStyles, [k]: { icon: '', ...SET.typeStyles[k], color: c } } })
-  const [t, x] = [k.split('|')[0], subName(k)]
-  return saveSet({ subTypeStyles: { ...SET.subTypeStyles, [x]: { icon: '', parent: t, ...SET.subTypeStyles[x], color: c } } })
+  const x = subName(k)
+  return saveSet({ subTypeStyles: { ...SET.subTypeStyles, [x]: { icon: '', ...SET.subTypeStyles[x], color: c } } })
 }
 // the connection card: what the server says about the sheet, and the conflicts waiting on a choice
 function connCard() {
@@ -1329,6 +1361,7 @@ async function switchOrg() {
 $('brand').addEventListener('click', (e) => { e.preventDefault(); switchOrg() })
 // same screen, new figures: only card contents change
 function refresh(nav) {
+  pruneSub(); subFacet()
   syncHead()
   if (!nav) remember()
   if (S.view === 'ledger') { S.limit = 60; S.sel = -1; return renderRows() }
@@ -1362,7 +1395,7 @@ document.addEventListener('pointerdown', (e) => {
 })
 document.addEventListener('click', (e) => {
   if ($('pop').firstChild && !e.target.closest('.pop,#fbtn,.palpop,[data-recolor],.stpop,[data-stc],#rngb')) { if ($('pop').querySelector('.palpop,.stpop')) $('pop').innerHTML = ''; else closeFilter() }
-  const t = e.target.closest('[data-go],[data-set],[data-act],[data-open],[data-sort],[data-jump],[data-draft-st],[data-draft-anon],[data-draft-prov],[data-draft-reg],[data-ctab],[data-cell],[data-go-area],[data-all],[data-f],[data-unf],[data-pickf],[data-subq],[data-offtog],[data-pdfm],[data-pdfv],[data-pin],[data-recolor],[data-newcol],[data-setcol],[data-rename],[data-add],[data-chk],[data-chkall],[data-chkcell],[data-stc],[data-stset],[data-offjump],[data-rq],[data-pdfper],[data-remove],[data-resolve]')
+  const t = e.target.closest('[data-go],[data-set],[data-act],[data-open],[data-sort],[data-jump],[data-draft-st],[data-draft-anon],[data-draft-prov],[data-draft-reg],[data-ctab],[data-cell],[data-go-area],[data-all],[data-f],[data-more],[data-unf],[data-pickf],[data-subq],[data-offtog],[data-pdfm],[data-pdfv],[data-pin],[data-recolor],[data-newcol],[data-setcol],[data-rename],[data-add],[data-chk],[data-chkall],[data-chkcell],[data-stc],[data-stset],[data-offjump],[data-rq],[data-pdfper],[data-remove],[data-resolve]')
   if (!t) return
   if (t.dataset.go) return go(t.dataset.go)
   if (t.dataset.pin) { const r = find(t.dataset.pin), k = r.keyId, old = r.pin || '', v = old ? '' : 'ปักหมุด'; S.flash = k; return commit(`${v ? 'ปักหมุด' : 'เลิกปักหมุด'} ${r.id || r.topic}`, () => put(k, { pin: v }), () => put(k, { pin: old })) }
@@ -1379,22 +1412,23 @@ document.addEventListener('click', (e) => {
     $('pop').innerHTML = `<div class="stpop" role="menu" style="top:${b.bottom + 6}px;left:${Math.min(b.left, innerWidth - 230)}px">${STATES.map((x, i) => `<button role="menuitem" data-stset="${x}" aria-current="${r.state === x}" style="--i:${i}"><span class="dot" style="background:${SC[x][0]}"></span>${x}${r.state === x ? '<span class="now">ตอนนี้</span>' : ''}</button>`).join('')}</div>`; return }
   if (t.dataset.stset) { const r = find($('pop').dataset.for), k = r.keyId, v = t.dataset.stset, old = r.state; $('pop').innerHTML = ''; $('pop').dataset.for = ''; if (v === old) return; S.flash = k
     return commit(`${r.id || r.topic} → ${v}`, () => put(k, { state: v }), () => put(k, { state: old })) }
-  if (t.dataset.offjump) { S.reg = 'record'; S.f = { type: [], state: [], channel: [], officer: [t.dataset.offjump], sender: [] }; S.st = 'open'; S.q = ''; S.sort = 'age'; S.desc = true; S.range = null; S.year = ''; return go('ledger') }
+  if (t.dataset.offjump) { S.reg = 'record'; S.f = { type: [], subType: [], state: [], channel: [], officer: [t.dataset.offjump], sender: [] }; S.st = 'open'; S.q = ''; S.sort = 'age'; S.desc = true; S.range = null; S.year = ''; return go('ledger') }
   if (t.dataset.rq) { const [f, to] = t.dataset.rq.split('|'); return setRange(f, to) }
   if (t.dataset.pdfper) { S.pdf.per = t.dataset.pdfper; return renderPdf() }
   if (t.dataset.add) return addItem(t.dataset.add)
   if (t.dataset.pickf) { const a = S.f[t.dataset.pickf], v = t.dataset.fv; a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v); return refresh() }
   if (t.dataset.subq) { S.q = t.dataset.subq; S.reg = 'record'; S.st = ''; return go('ledger') }
   if (t.dataset.offtog) { const o = t.dataset.offtog, on = S.off.has(o); on ? S.off.delete(o) : S.off.add(o); t.setAttribute('aria-pressed', on); t.closest('.lrow').classList.toggle('off', !on); saveSet({ inactiveOfficers: [...S.off] }).catch((e) => toast(errMsg(e))); return }
-  if (t.dataset.remove) { const [kind, k] = t.dataset.remove.split('§'), name = kind === 'sub' ? subName(k) : k, before = listNow(kind), L = LISTS[kind]
+  if (t.dataset.remove) { const [kind, k] = t.dataset.remove.split('§'), name = kind === 'sub' ? subName(k) : k, before = listNow(kind), pars = subPars(), L = LISTS[kind]
     if (!before.includes(name)) return toast(`"${name}" ไม่ได้อยู่ในรายการของชีต`)
-    return commit(`เอา "${name}" ออกจากรายการ${L.unit}`, () => putList(L.kind, before.filter((v) => v !== name)), () => putList(L.kind, before)) }
+    return commit(`เอา "${name}" ออกจากรายการ${L.unit}`, () => putList(L.kind, before.filter((v) => v !== name)), () => putList(L.kind, before, pars)) }
   if (t.dataset.resolve) { const id = t.dataset.resolve, keep = t.dataset.keep; t.disabled = true
     return send('POST', `/sync/conflicts/${id}/resolve`, { keep }).then(async () => { toast(keep === 'sheet' ? 'ใช้ฉบับในชีตแล้ว' : 'ใช้ฉบับของเครื่องนี้แล้ว'); CONNKEY = ''; await loadAll().catch(() => {}); await pollStatus(); afterLoad() }, (e) => { t.disabled = false; toast(errMsg(e)) }) }
   if (t.dataset.pdfm) { const k = t.dataset.pdfm; S.pdf.pick[k] = t.dataset.v === '1' ? new Set() : undefined; pdfPrune(); return renderPdf() }
   if (t.dataset.pdfv) { const p = S.pdf.pick[t.dataset.pdfv], v = t.dataset.fv; p.has(v) ? p.delete(v) : p.add(v); pdfPrune(); return renderPdf() }
   if (t.dataset.all) return setScope(t.dataset.all, '')
   if (t.dataset.f) { const k = t.dataset.f, v = t.dataset.fv, a = S.f[k]; a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v); t.setAttribute('aria-pressed', a.includes(v)); return refresh() }
+  if (t.dataset.more) { const k = t.dataset.more, on = !S.exp.delete(k); if (on) S.exp.add(k); refresh(true); return on || document.querySelector(`[data-more="${k}"]`)?.closest('.card').scrollIntoView({ block: 'nearest' }) }
   if (t.dataset.unf) { const a = S.f[t.dataset.unf]; a.splice(a.indexOf(t.dataset.fv), 1); document.querySelectorAll(`.opt[data-f="${t.dataset.unf}"]`).forEach((o) => o.dataset.fv === t.dataset.fv && o.setAttribute('aria-pressed', false)); return refresh() }
   if (t.dataset.jump !== undefined) { S.st = t.dataset.jump; S.reg = 'record'; S.q = ''; S.sort = t.dataset.jump === 'late' ? 'age' : 'acceptDate'; S.desc = true; return go('ledger') }
   if (t.dataset.cell) { const [sub, d] = t.dataset.cell.split(' · '); if (!S.district) return setScope('district', d); S.q = sub; S.reg = 'record'; S.st = ''; return go('ledger') }
@@ -1515,7 +1549,7 @@ document.addEventListener('change', (e) => {
   const t = e.target
   if (t.dataset.pickset) return setScope(t.dataset.pickset, t.value)
   if (t.dataset.reparent !== undefined) { const [x, from] = reparentNow(t.dataset.reparent, t.value), to = t.value
-    const set = (p) => saveSet({ subTypeStyles: { ...SET.subTypeStyles, [x]: { ...(SET.subTypeStyles?.[x] || { color: '', icon: '' }), parent: p } } }).then(() => redrawSettings())
+    const set = (p) => putList('SubType', uniq([...listNow('sub'), x]), { [x]: p }).then(() => redrawSettings())
     return commit(`ย้าย "${x}" ไปอยู่ใต้${to ? ' ' + to : 'ไม่ระบุประเภท'}`, () => set(to), () => set(from)) }
   if (t.id === 'pdf-month') { S.pdf.month = t.value; return renderPdf() }
   if (t.id === 'pdf-from' || t.id === 'pdf-to') { S.pdf[t.id.slice(4)] = t.value; return renderPdf() }

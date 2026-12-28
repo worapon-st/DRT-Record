@@ -907,3 +907,18 @@ html:has(#setup:not([hidden])){overflow:hidden}
 @media (max-width:600px){.top .ur{display:none}}
 .set{grid-template-columns:200px minmax(0,1fr)}
 @media (max-width:760px){.set{grid-template-columns:112px minmax(0,1fr);gap:14px}main{padding:16px;overflow-x:clip}.head .seg button{padding-left:8px;padding-right:8px}}
+
+/* ---- a shortened list opens in place; in the PDF a long ranking runs in two columns ---- */
+button.more{display:block;width:100%;height:32px;margin:10px 0 0;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font-family:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:background .15s,transform .15s}
+button.more:hover{background:var(--muted)}
+button.more:active{transform:scale(.985)}
+.facet[hidden]{display:none}
+/* an opened total takes the full row, its list in columns read top to bottom; the map's list scrolls beside the map */
+.totals{grid-auto-flow:dense}
+.totals .wide{grid-column:1/-1}
+.totals .wide .rank{display:block;columns:3 300px;column-gap:32px}
+.totals .wide .rank li{break-inside:avoid;margin-bottom:9px}
+.totals .wide .dl{display:block;columns:3 220px;column-gap:24px}
+.totals .wide .dl li{break-inside:avoid}
+.rank.scroll{max-height:720px;overflow:auto;padding:0 10px 0 6px;margin:0 -10px 0 -6px}
+@media print{.pfig .rank.long{grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}}

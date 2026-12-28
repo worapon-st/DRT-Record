@@ -76,6 +76,31 @@ func RenameValue(ctx context.Context, db *sql.DB, kind, from, to, typ string) (i
 	if err != nil {
 		return 0, err
 	}
+	if kind == "Type" { // its sub-types stay under it
+		ps, err := SubTypeParents(ctx, db)
+		if err != nil {
+			return n, err
+		}
+		moved := map[string]string{}
+		for sub, p := range ps {
+			if p == from {
+				moved[sub] = to
+			}
+		}
+		if len(moved) > 0 {
+			subs, err := localList(ctx, db, "SubType")
+			if err != nil {
+				return n, err
+			}
+			names := make([]string, len(subs))
+			for i, l := range subs {
+				names[i] = l.Value
+			}
+			if _, err := PutLookupList(ctx, db, "SubType", names, moved); err != nil {
+				return n, err
+			}
+		}
+	}
 	// The list: the new name takes the old one's place, unless something still uses the old name.
 	ls, err := Lookups(ctx, db)
 	if err != nil {
@@ -86,9 +111,13 @@ func RenameValue(ctx context.Context, db *sql.DB, kind, from, to, typ string) (i
 		return n, err
 	}
 	var vals []string
+	var old Lookup
 	for _, l := range ls {
 		if l.Kind != kind {
 			continue
+		}
+		if l.Value == from {
+			old = l
 		}
 		switch {
 		case l.Value == from && still > 0:
@@ -102,7 +131,13 @@ func RenameValue(ctx context.Context, db *sql.DB, kind, from, to, typ string) (i
 	if len(vals) == 0 {
 		return n, nil // no list from the sheet yet: the records alone carry the name
 	}
-	_, err = PutLookupList(ctx, db, kind, vals)
+	var parents map[string]string
+	if old.Parent != "" {
+		parents = map[string]string{to: old.Parent}
+	}
+	if _, err = PutLookupList(ctx, db, kind, vals, parents); err == nil && old.Hidden {
+		_, err = db.ExecContext(ctx, "UPDATE lookups SET hidden = 1 WHERE kind = ? AND value = ?", kind, to)
+	}
 	return n, err
 }
 

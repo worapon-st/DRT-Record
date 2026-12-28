@@ -36,7 +36,7 @@ func Register(r gin.IRouter, db *sql.DB, onWrite func()) {
 	r.DELETE("/records/:keyId", w(h.remove))
 	r.POST("/records/:keyId/restore", w(h.restore)) // {rev}: undo a delete made here
 	r.GET("/lookups", h.lookups)
-	r.PUT("/lookups/:kind", w(h.putLookups)) // {values}: Type or SubType, pushed to the database tab
+	r.PUT("/lookups/:kind", w(h.putLookups)) // {values, parents}: pushed to the database tab
 	r.POST("/lookups/:kind/rename", w(h.rename)) // {from, to, type}: the name and every item that uses it
 
 	// The `report` and `extra-doc` letter registers. Bodies use the same {record, officer,
@@ -382,13 +382,14 @@ func (h handler) stats(c *gin.Context) {
 
 func (h handler) putLookups(c *gin.Context) {
 	var req struct {
-		Values []string `json:"values"`
+		Values  []string          `json:"values"`
+		Parents map[string]string `json:"parents"` // SubType only: the problem type of the names given
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	vals, err := store.PutLookupList(c, h.db, c.Param("kind"), req.Values)
+	vals, err := store.PutLookupList(c, h.db, c.Param("kind"), req.Values, req.Parents)
 	if err != nil {
 		fail(c, err)
 		return

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// An empty database takes the sample lists once, unmarked, with sub-type parents in settings.
+// An empty database takes the sample lists once, unmarked, with each sub-type's type.
 func TestSeedLookups(t *testing.T) {
 	db, ctx := testDB(t), context.Background()
 	s := Seed{Types: []string{"A", "B"}, SubTypes: map[string][]string{"A": {"a1"}, "B": {"b1", "b2"}},
@@ -17,15 +17,14 @@ func TestSeedLookups(t *testing.T) {
 	if len(ls) != 6 {
 		t.Fatalf("lookups = %v", ls)
 	}
-	st, _ := GetSettings(ctx, db)
-	if st.SubTypeStyles["b2"].Parent != "B" {
-		t.Fatalf("parents = %v", st.SubTypeStyles)
+	if ps, _ := SubTypeParents(ctx, db); ps["b2"] != "B" {
+		t.Fatalf("parents = %v", ps)
 	}
 	if ed, _ := EditedLists(ctx, db); len(ed) != 0 {
 		t.Fatalf("seeded lists marked edited: %v", ed)
 	}
 	// a second start keeps what is there
-	if _, err := PutLookupList(ctx, db, "Officer", []string{"x"}); err != nil {
+	if _, err := PutLookupList(ctx, db, "Officer", []string{"x"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := SeedLookups(ctx, db, s); err != nil {

@@ -117,6 +117,13 @@ var migrations = []string{
 	`ALTER TABLE records ADD COLUMN province TEXT;`,
 	// 7: ผู้ถูกร้อง, the person or business complained about (sheet column AI).
 	`ALTER TABLE records ADD COLUMN respondent TEXT;`,
+	// 8: a sub-type's problem type, shared through the `database` tab's SubTypeOf column.
+	// Before, each device kept it in its own settings (subTypeStyles.parent).
+	`ALTER TABLE lookups ADD COLUMN parent TEXT NOT NULL DEFAULT '';
+	 UPDATE lookups SET parent = COALESCE((SELECT json_extract(j.value, '$.parent') FROM settings s, json_each(s.v, '$.subTypeStyles') j
+	   WHERE s.k = 'app' AND j.key = lookups.value), '') WHERE kind = 'SubType';
+	 INSERT INTO sync_state (k, v) SELECT 'offer_parents', '1' WHERE EXISTS (SELECT 1 FROM lookups WHERE parent <> '')
+	   ON CONFLICT(k) DO UPDATE SET v = '1';`,
 }
 
 // Open opens (and migrates) the SQLite database at path.

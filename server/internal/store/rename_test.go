@@ -58,7 +58,7 @@ func TestRestoreUndoesDelete(t *testing.T) {
 
 func TestRenameChangesItemsAndList(t *testing.T) {
 	ctx, db := context.Background(), testDB(t)
-	if _, err := PutLookupList(ctx, db, "SubType", []string{"เผา", "น้ำเสีย"}); err != nil {
+	if _, err := PutLookupList(ctx, db, "SubType", []string{"เผา", "น้ำเสีย"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	a := sample("2026-03-01")
@@ -94,7 +94,7 @@ func TestRenameChangesItemsAndList(t *testing.T) {
 // A channel renames like the other lists: the list entry and every record that uses it.
 func TestRenameChannel(t *testing.T) {
 	db, ctx := testDB(t), context.Background()
-	if _, err := PutLookupList(ctx, db, "Channel", []string{"สายด่วน", "ไปรษณีย์"}); err != nil {
+	if _, err := PutLookupList(ctx, db, "Channel", []string{"สายด่วน", "ไปรษณีย์"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	r, err := CreateRecord(ctx, db, Record{AcceptDate: "2026-01-02", Channel: "สายด่วน"}, Actor{})

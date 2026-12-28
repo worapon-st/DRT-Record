@@ -447,7 +447,7 @@ func RestoreRecord(ctx context.Context, db *sql.DB, keyID string, rev int64) (Re
 
 // Lookup is one value from the sheet's `database` tab (Type, District, Officer, …).
 // Hidden officers are kept and flagged: still pickable in forms, excluded from stats.
-// A SubDistrict (ตำบล) carries its อำเภอ in Parent.
+// A SubDistrict (ตำบล) carries its อำเภอ in Parent, a SubType its problem type.
 type Lookup struct {
 	Kind   string `json:"kind"`
 	Value  string `json:"value"`
@@ -456,7 +456,7 @@ type Lookup struct {
 }
 
 func Lookups(ctx context.Context, db *sql.DB) ([]Lookup, error) {
-	rows, err := db.QueryContext(ctx, `SELECT kind, value, hidden, '', rowid FROM lookups
+	rows, err := db.QueryContext(ctx, `SELECT kind, value, hidden, parent, rowid FROM lookups
 		UNION ALL SELECT 'SubDistrict', name, 0, district, rowid FROM subdistricts
 		ORDER BY 1, 5`)
 	if err != nil {

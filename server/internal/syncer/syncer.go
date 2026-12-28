@@ -399,6 +399,9 @@ func (s *Syncer) pull(ctx context.Context, c sheets.Client, st store.Settings, l
 		return res, err
 	}
 	dbRows, logRows := v[len(ls)], v[len(ls)+1]
+	if dbRows, err = s.shareParents(ctx, c, st, dbRows); err != nil {
+		return res, err
+	}
 	now := s.Now().UTC().Format(time.RFC3339)
 	edited, err := store.EditedLists(ctx, s.DB)
 	if err != nil {
@@ -469,6 +472,11 @@ func (s *Syncer) pull(ctx context.Context, c sheets.Client, st store.Settings, l
 	}
 
 	lookups := parseLookups(dbRows)
+	if len(dbRows) > 0 && colOf(dbRows[0], "SubTypeOf") < 0 { // no such column: keep what this device knows
+		if err := keepParents(ctx, tx, lookups); err != nil {
+			return res, err
+		}
+	}
 	if len(lookups) > 0 { // keep the last good lists if the tab came back empty
 		// A list edited here and not pushed yet keeps the local version.
 		var keep []any
@@ -500,8 +508,8 @@ func (s *Syncer) pull(ctx context.Context, c sheets.Client, st store.Settings, l
 				}
 				continue
 			}
-			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO lookups (kind, value, hidden) VALUES (?, ?, ?)",
-				l.Kind, l.Value, l.Hidden); err != nil {
+			if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO lookups (kind, value, hidden, parent) VALUES (?, ?, ?, ?)",
+				l.Kind, l.Value, l.Hidden, l.Parent); err != nil {
 				return res, err
 			}
 		}
@@ -539,6 +547,10 @@ func eachString(ctx context.Context, tx *sql.Tx, q string, fn func(string)) erro
 }
 
 var lookupKinds = []string{"Type", "SubType", "Channel", "District", "SubDistrict", "State", "Officer", "Year"}
+
+// parentCols are the columns, row-aligned with a list, that say what each name belongs to:
+// a ตำบล's อำเภอ and a sub-type's problem type.
+var parentCols = map[string]string{"SubDistrict": "SubDistrictOf", "SubType": "SubTypeOf"}
 
 // parseLookups reads the `database` tab: one list per header in row 1. OfficerHidden
 // may hold a flag on the officer's row (TRUE / x) or an officer's name.
@@ -581,11 +593,14 @@ func parseLookups(rows [][]any) []store.Lookup {
 		if !ok {
 			continue
 		}
-		pc, hasParent := col["SubDistrictOf"]
+		pc, hasParent := -1, false
+		if name := parentCols[kind]; name != "" {
+			pc, hasParent = col[name]
+		}
 		for _, row := range rows[1:] {
 			if v := str(cell(row, ci)); v != "" {
 				l := store.Lookup{Kind: kind, Value: v, Hidden: kind == "Officer" && hidden[v]}
-				if kind == "SubDistrict" && hasParent {
+				if hasParent {
 					l.Parent = str(cell(row, pc))
 				}
 				out = append(out, l)
@@ -950,122 +965,6 @@ func (s *Syncer) push(ctx context.Context, c sheets.Client, st store.Settings, l
 	res.Pushed, res.Conflicts = len(done), len(conflicts)
 	res.Logs, err = s.pushLogs(ctx, c, st)
 	return res, err
-}
-
-// pushLists writes the lists edited in Settings (types, sub-types, officers) into their
-// columns of the `database` tab (found by the header in row 1; a missing column is added
-// after the last one). Officers also rewrite OfficerHidden, which is flagged row by row.
-func (s *Syncer) pushLists(ctx context.Context, c sheets.Client, st store.Settings) error {
-	edited, err := store.EditedLists(ctx, s.DB)
-	if err != nil {
-		return err
-	}
-	carry, err := store.CarryLists(ctx, s.DB)
-	if err != nil || len(edited) == 0 && carry == nil {
-		return err
-	}
-	v, err := c.BatchGet(ctx, []string{rng(st.DatabaseTab, "A1:Z")})
-	if err != nil {
-		return err
-	}
-	rows := v[0]
-	var head []any
-	if len(rows) > 0 {
-		head = rows[0]
-	}
-	var data []sheets.Range
-	next := len(head)
-	find := func(name string) int {
-		for i, h := range head {
-			if str(h) == name {
-				return i
-			}
-		}
-		return -1
-	}
-	// column overwrites the whole old list under header, blanking cells past the new end.
-	column := func(header string, vals []any) {
-		col := find(header)
-		if col < 0 {
-			col = next
-			next++
-			data = append(data, sheets.Range{A1: rng(st.DatabaseTab, sheets.ColName(col)+"1"), Values: [][]any{{header}}})
-		}
-		n := len(vals)
-		for r := 1; r < len(rows); r++ {
-			if str(cell(rows[r], col)) != "" && r > n {
-				n = r
-			}
-		}
-		if n == 0 {
-			return
-		}
-		cells := make([][]any, n)
-		for i := range cells {
-			cells[i] = []any{""}
-			if i < len(vals) {
-				cells[i][0] = vals[i]
-			}
-		}
-		data = append(data, sheets.Range{A1: rng(st.DatabaseTab, fmt.Sprintf("%s2:%s%d", sheets.ColName(col), sheets.ColName(col), n+1)), Values: cells})
-	}
-	// A newly connected sheet gets this device's lists in the columns it has nothing in;
-	// lists it already holds are its own and win on the pull that follows.
-	empty := func(name string) bool {
-		col := find(name)
-		for r := 1; col >= 0 && r < len(rows); r++ {
-			if str(cell(rows[r], col)) != "" {
-				return false
-			}
-		}
-		return true
-	}
-	lists := map[string][]store.Lookup{}
-	for kind, list := range carry {
-		if len(list) > 0 && empty(kind) {
-			lists[kind] = list
-		}
-	}
-	for kind, list := range edited {
-		lists[kind] = list
-	}
-	for _, kind := range store.CarryKinds {
-		list, ok := lists[kind]
-		if !ok {
-			continue
-		}
-		names := make([]any, len(list))
-		flags := make([]any, len(list))
-		anyHidden := false
-		for i, l := range list {
-			names[i] = sheets.Text(l.Value)
-			flags[i] = ""
-			if l.Hidden {
-				flags[i], anyHidden = true, true
-			}
-		}
-		column(kind, names)
-		if kind == "Officer" && (anyHidden || find("OfficerHidden") >= 0) {
-			column("OfficerHidden", flags)
-		}
-	}
-	if len(data) > 0 {
-		if err := growFor(ctx, c, data); err != nil {
-			return err
-		}
-		if err := c.BatchUpdate(ctx, data); err != nil {
-			return err
-		}
-	}
-	for kind := range edited {
-		if err := store.ListPushed(ctx, s.DB, kind); err != nil {
-			return err
-		}
-	}
-	if carry != nil {
-		return store.ListsCarried(ctx, s.DB)
-	}
-	return nil
 }
 
 // pushLogs appends change-log entries whose record changes have all reached the sheet.

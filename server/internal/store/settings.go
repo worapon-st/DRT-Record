@@ -16,7 +16,7 @@ import (
 type TypeStyle struct {
 	Color string `json:"color"`
 	Icon  string `json:"icon"`
-	// Parent is a sub-type's problem type (the sheet's SubType list has no such column).
+	// Parent was a sub-type's problem type; since migration 8 it lives in the lookups (SubTypeOf).
 	Parent string `json:"parent,omitempty"`
 }
 

@@ -55,7 +55,7 @@ func TestTwoDevicesEndToEnd(t *testing.T) {
 	}
 
 	// A reorders SubType; the database tab and B follow.
-	if _, err := store.PutLookupList(ctx, dbA, "SubType", []string{"การพนัน", "กลิ่นเหม็น"}); err != nil {
+	if _, err := store.PutLookupList(ctx, dbA, "SubType", []string{"การพนัน", "กลิ่นเหม็น"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	mustSync(t, a)

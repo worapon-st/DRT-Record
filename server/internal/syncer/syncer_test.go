@@ -275,14 +275,14 @@ func TestEditedTypeListReachesSheet(t *testing.T) {
 	s, db := device(t, f)
 	ctx := context.Background()
 	mustSync(t, s)
-	if _, err := store.PutLookupList(ctx, db, "Type", []string{"ที่ดิน", " ", "ที่ดิน"}); err != nil {
+	if _, err := store.PutLookupList(ctx, db, "Type", []string{"ที่ดิน", " ", "ที่ดิน"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.PutLookupList(ctx, db, "District", []string{"x"}); !errors.Is(err, store.ErrInvalid) {
+	if _, err := store.PutLookupList(ctx, db, "District", []string{"x"}, nil); !errors.Is(err, store.ErrInvalid) {
 		t.Fatalf("district list edit: err = %v, want ErrInvalid", err)
 	}
 	// Officers: เจ้าหน้าที่ซ่อน is hidden in the sheet and must stay hidden on her new row.
-	if _, err := store.PutLookupList(ctx, db, "Officer", []string{"เจ้าหน้าที่ซ่อน", "เจ้าหน้าที่สอง"}); err != nil {
+	if _, err := store.PutLookupList(ctx, db, "Officer", []string{"เจ้าหน้าที่ซ่อน", "เจ้าหน้าที่สอง"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Pull(ctx); err != nil { // before any push: keeps the local list

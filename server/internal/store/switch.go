@@ -76,16 +76,16 @@ func CarryLists(ctx context.Context, db *sql.DB) (map[string][]Lookup, error) {
 // ListsCarried clears the mark once the new sheet's lists were written.
 func ListsCarried(ctx context.Context, db *sql.DB) error { return SetState(ctx, db, carryKey, "") }
 
-func localList(ctx context.Context, db *sql.DB, kind string) ([]Lookup, error) {
+func localList(ctx context.Context, db queryer, kind string) ([]Lookup, error) {
 	vals := []Lookup{}
-	rows, err := db.QueryContext(ctx, "SELECT value, hidden FROM lookups WHERE kind = ? ORDER BY rowid", kind)
+	rows, err := db.QueryContext(ctx, "SELECT value, hidden, parent FROM lookups WHERE kind = ? ORDER BY rowid", kind)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		l := Lookup{Kind: kind}
-		if err := rows.Scan(&l.Value, &l.Hidden); err != nil {
+		if err := rows.Scan(&l.Value, &l.Hidden, &l.Parent); err != nil {
 			return nil, err
 		}
 		vals = append(vals, l)
